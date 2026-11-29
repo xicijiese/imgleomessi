@@ -39,7 +39,7 @@ defineProps<{
         >
             <div class="auth-fields">
                 <div class="auth-field">
-                    <Label for="email">邮箱地址</Label>
+                    <Label for="email">手机号或邮箱</Label>
                     <Input
                         class="auth-input"
                         id="email"
@@ -47,12 +47,12 @@ defineProps<{
                         :aria-describedby="
                             errors.email ? 'email-error' : undefined
                         "
-                        type="email"
+                        type="text"
                         name="email"
                         required
                         autofocus
-                        autocomplete="email"
-                        placeholder="请输入邮箱地址"
+                        autocomplete="username"
+                        placeholder="请输入手机号或邮箱地址"
                     />
                     <InputError
                         class="auth-error"

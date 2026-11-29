@@ -27,14 +27,20 @@ class PublicAlbumIndex
     /**
      * @return array<string, mixed>
      */
-    public function payload(Request $request): array
+    public function payload(Request $request, int $perPage = self::PER_PAGE, array $priority = []): array
     {
         $filters = $this->filters($request);
         $query = $this->filteredQuery($filters);
+        if ($priority) {
+            $cases = []; $bindings = [];
+            foreach (array_values($priority) as $index => $id) { $cases[] = 'WHEN ? THEN ?'; $bindings[] = $id; $bindings[] = $index; }
+            $bindings[] = count($priority);
+            $query->orderByRaw('CASE albums.slug '.implode(' ', $cases).' ELSE ? END', $bindings);
+        }
         $this->applySort($query, $filters['sort']);
 
         /** @var LengthAwarePaginator<int, Album> $paginator */
-        $paginator = $query->paginate(self::PER_PAGE)->withQueryString();
+        $paginator = $query->paginate(max(1, min(24, $perPage)), ['*'], 'page', $request->integer('page', 1))->withQueryString();
 
         return [
             'site' => $this->site(),

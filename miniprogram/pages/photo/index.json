@@ -1,0 +1,6 @@
+{
+    "navigationBarTitleText": "图片详情",
+    "usingComponents": {"mini-comments":"/components/comments/index", "mini-correction":"/components/correction/index"},
+    "enablePullDownRefresh": true,
+    "backgroundTextStyle": "light"
+}

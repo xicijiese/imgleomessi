@@ -1,0 +1,17 @@
+<view class="screen theme-{{theme}}">
+  <view class="navigation" style="padding-top:{{top}}px;"><view class="detail-navigation" style="height:{{navHeight}}px;padding-right:{{capsuleWidth}}px;"><button hover-class="none" hover-stop-propagation="true" class="native-button detail-back" bindtap="back">‹ 返回</button></view></view>
+  <view class="favorites-content"><text class="favorites-title">我的收藏{{guest ? "" : "（" + total + "）"}}</text>
+    <view wx:if="{{guest}}" class="feedback"><text>登录后查看收藏</text><text>收藏属于你的账号，请登录后继续查看。</text><button hover-class="none" hover-stop-propagation="true" class="native-button auth-primary" bindtap="login">前往登录</button></view>
+    <block wx:else><text class="favorites-summary">{{loading ? '正在读取收藏…' : '最近收藏在前'}}</text>
+      <text wx:if="{{notice}}" class="favorites-notice">{{notice}}</text>
+      <view wx:if="{{error}}" class="feedback"><text>{{error}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button" bindtap="retry">重新加载</button></view>
+      <view wx:if="{{!error && entries.length > 0}}" class="favorites-grid"><view wx:for="{{entries}}" wx:key="id" class="favorite-card">
+        <button hover-class="none" hover-stop-propagation="true" wx:if="{{item.available}}" class="native-button favorite-photo" data-id="{{item.id}}" bindtap="open" aria-label="查看{{item.title}}"><image wx:if="{{item.image_url}}" src="{{item.image_url}}" mode="aspectFill" lazy-load data-id="{{item.id}}" binderror="imageError"/><view wx:else class="favorite-placeholder">展示图暂不可用</view></button>
+        <view wx:else class="favorite-placeholder">图片暂不可查看</view><text class="favorite-title">{{item.title}}</text>
+        <view class="favorite-meta"><text>收藏记录</text><button hover-class="none" hover-stop-propagation="true" class="native-button" data-id="{{item.id}}" bindtap="{{(!!removing) ? 'ignoreTap' : 'remove'}}" aria-disabled="{{!!removing}}">{{removing === item.id ? '取消中…' : '取消收藏'}}</button></view>
+      </view></view>
+      <view wx:if="{{!error && !loading && entries.length === 0}}" class="feedback"><text>还没有收藏图片</text><text>浏览图片时点“收藏”，喜欢的影像就会收在这里。</text><button hover-class="none" hover-stop-propagation="true" class="native-button auth-primary" bindtap="browse">去图库看看</button></view>
+      <view wx:if="{{!error && (entries.length || hasMore)}}" class="favorites-more"><text wx:if="{{moreBusy}}">正在加载更多收藏…</text><block wx:elif="{{moreError}}"><text>{{moreError}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button" bindtap="more">重试加载</button></block><button hover-class="none" hover-stop-propagation="true" wx:elif="{{hasMore}}" class="native-button" bindtap="more">加载更多收藏</button><text wx:else>已显示全部收藏</text></view>
+    </block>
+  </view>
+</view>

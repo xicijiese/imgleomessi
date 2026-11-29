@@ -538,10 +538,11 @@ class PhotoSubmissionTest extends TestCase
         $editor = $this->user('editor');
         $row = $this->pending($user);
         $this->review($row, $editor);
-        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--tries' => 1, '--timeout' => 120])->assertExitCode(0);
+        // 此命令共用全量测试PHP进程，为测试框架累计内存预留空间，不修改生产worker限制。
+        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--tries' => 1, '--timeout' => 120, '--memory' => 512])->assertExitCode(0);
         $this->assertSame('accepted', $row->fresh()->status);
         $this->artisan('submissions:cleanup')->assertExitCode(0);
-        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--tries' => 1, '--timeout' => 120])->assertExitCode(0);
+        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--tries' => 1, '--timeout' => 120, '--memory' => 512])->assertExitCode(0);
         Storage::disk('local')->assertMissing($row->temporary_key);
         Storage::disk('public')->assertExists($row->fresh()->photo->original_key);
         $this->assertNotNull($row->fresh()->cleaned_at);

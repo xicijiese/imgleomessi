@@ -22,7 +22,7 @@ interface SummaryPayload {
 
 interface UserPayload {
     name: string;
-    email: string;
+    email: string | null;
     status_label: string;
     is_banned: boolean;
     banned_until: string | null;

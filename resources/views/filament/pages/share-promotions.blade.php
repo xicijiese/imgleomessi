@@ -5,6 +5,7 @@
         @endforeach
     </div>
     <div class="admin-share-date-filters">
+        <label>来源端<select wire:model.live="source"><option value="all">全部渠道</option><option value="web">网站</option><option value="mini">小程序</option><option value="unknown">未知渠道</option></select></label>
         <label>开始日期（北京时间）<input type="date" wire:model.live="dateFrom" /></label>
         <label>结束日期<input type="date" wire:model.live="dateTo" /></label>
     </div>
@@ -17,12 +18,12 @@
                 <div><dt>累计分享操作</dt><dd>{{ $metrics['operations'] }}</dd></div>
                 <div><dt>所选日期有效访客</dt><dd>{{ $metrics['effective'] }}</dd></div>
             </dl>
-            <p class="admin-share-explanation">所选日期访问明细 {{ $metrics['visits'] }} 次，待验证 {{ $metrics['pending'] }} 次。访问明细保留 90 天；链接累计数和有效归因长期保留。旧分享日志不补算有效人数。</p>
+            <p class="admin-share-explanation">链接数及分享操作为所选来源的累计值，不受日期限制；有效归因及访问明细按所选日期统计。分享操作不等于已送达或有效人数。所选日期访问明细 {{ $metrics['visits'] }} 次，待验证 {{ $metrics['pending'] }} 次。访问明细保留 90 天；链接累计数和有效归因长期保留。旧分享日志不补算有效人数。</p>
         </x-filament::section>
         <div class="admin-share-panels">
             <x-filament::section heading="有效访客渠道分布">
                 @forelse($metrics['channels'] as $item)
-                    <p class="admin-share-distribution"><span>{{ $item['channel'] }}</span><span>{{ $item['total'] }} 位</span></p>
+                    <p class="admin-share-distribution"><span>{{ \App\Filament\Pages\SharePromotions::CHANNEL_LABELS[$item['channel']] ?? '未知渠道' }}</span><span>{{ $item['total'] }} 位</span></p>
                 @empty
                     <p>暂无有效访客。</p>
                 @endforelse

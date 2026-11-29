@@ -121,7 +121,7 @@ class PublicUserProfileTest extends TestCase
         $user = User::factory()->create(['profile_public' => false]);
 
         $this->actingAs($user)
-            ->patch('/me/public-profile', [
+            ->patch('/me/public-profile', ['profile_version' => (int) $user->fresh()->profile_version,
                 'profile_public' => true,
                 'profile_bio' => '公开简介',
             ])
@@ -146,7 +146,7 @@ class PublicUserProfileTest extends TestCase
         $this->get('/users/'.$user->id)->assertOk();
 
         $this->actingAs($user)
-            ->patch('/me/public-profile', [
+            ->patch('/me/public-profile', ['profile_version' => (int) $user->fresh()->profile_version,
                 'profile_public' => false,
                 'profile_bio' => '',
             ])

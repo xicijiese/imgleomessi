@@ -263,6 +263,7 @@ class UserCenter
             'created_at' => $user->created_at?->format('Y-m-d'),
             'profile_public' => $user->profile_public,
             'profile_bio' => $user->profile_bio,
+            'profile_version' => $user->getAttribute('profile_version'),
             'public_profile_url' => '/users/'.$user->id,
         ];
     }

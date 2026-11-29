@@ -88,7 +88,7 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertSessionHasErrors([
-            'email' => '邮箱或密码错误，请检查后重试。',
+            'email' => '账号或密码错误，请检查后重试。',
         ]);
     }
 

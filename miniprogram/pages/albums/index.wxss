@@ -1,0 +1,10 @@
+@import "../gallery/index.wxss";
+/* 沿用已确认M03 V1及Bright Amber双模式，原生触控与安全区。 */
+.album-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26rpx;row-gap:40rpx}
+.album-card{width:100%!important;min-width:0;text-align:left;font-weight:400;line-height:1.6}
+.album-cover{position:relative;padding:0 10rpx 12rpx 0}
+.album-cover::before{content:"";position:absolute;top:12rpx;right:0;bottom:0;left:12rpx;border:1rpx solid var(--line);border-radius:24rpx;background:var(--soft)}
+.album-cover image,.album-placeholder{position:relative;width:100%;height:336rpx;border-radius:22rpx;background:var(--surface)}
+.album-placeholder{display:flex;align-items:center;justify-content:center;font-size:24rpx;color:var(--muted)}
+.album-title{display:block;font-size:28rpx;font-weight:600;margin-top:18rpx;word-break:break-all}
+.album-count{display:block;font-size:24rpx;color:var(--muted);margin-top:8rpx}

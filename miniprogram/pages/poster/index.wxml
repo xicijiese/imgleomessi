@@ -1,0 +1,9 @@
+<view class="screen theme-{{theme}}">
+  <view class="navigation" style="padding-top:{{top}}px"><view class="detail-navigation" style="height:{{navHeight}}px;padding-right:{{capsuleWidth}}px"><button hover-class="none" hover-stop-propagation="true" class="native-button detail-back" bindtap="back">‹ 返回</button></view></view>
+  <view class="poster-content">
+    <view class="poster-heading"><text class="poster-title">海报预览</text><text>分享目标：{{targetLabel}}</text></view>
+    <block wx:if="{{image}}"><text class="scope-note">{{guest ? '游客普通分享，不计入个人推广进度。' : '分享对应公开内容，分享操作不等于有效推广。'}}</text><image class="poster-image" src="{{image}}" mode="widthFix" bindtap="preview" show-menu-by-longpress="{{false}}"/><text class="scope-note">扫码查看对应影像档案</text></block>
+    <view wx:else class="poster-state"><view wx:if="{{status === 'pending'}}" class="poster-placeholder"/><text class="state-title">{{status === 'pending' ? '正在生成海报' : status === 'expired' ? '海报已过期' : status === 'unavailable' ? '分享内容暂不可用' : '海报未能生成'}}</text><text>{{error || (status === 'pending' ? '正在自动读取生成结果，完成后会直接显示。' : '请稍后重试，原分享内容不会改变。')}}</text><button hover-class="none" hover-stop-propagation="true" wx:if="{{status !== 'unavailable'}}" class="native-button primary" aria-disabled="{{busy}}" bindtap="{{status === 'pending' ? 'check' : 'generate'}}">{{busy ? '处理中…' : status === 'pending' ? '检查生成结果' : '重新生成'}}</button></view>
+    <view class="poster-actions"><button hover-class="none" hover-stop-propagation="true" wx:if="{{image}}" class="native-button primary" open-type="share">分享给微信好友</button><button hover-class="none" hover-stop-propagation="true" wx:if="{{showTarget}}" class="native-button secondary" bindtap="{{(status === 'unavailable') ? 'ignoreTap' : 'viewTarget'}}" aria-disabled="{{status === 'unavailable'}}">查看分享内容</button></view>
+  </view>
+</view>

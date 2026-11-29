@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Users;
 
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\User;
-use App\Services\AdminAuditService;
 use App\Services\AdminUserManagementService;
 use App\Services\ContributorService;
 use BackedEnum;
@@ -15,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\BaseFileUpload;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,6 +22,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
@@ -62,6 +63,7 @@ class UserResource extends Resource
         return $schema
             ->columns(['default' => 1, 'sm' => 2])
             ->components([
+                Hidden::make('profile_version')->rules(fn (): array => app(\App\Services\UserProfileUpdates::class)->versionRules()),
                 Section::make('基本资料')->columns(['default' => 1, 'sm' => 2])->columnSpanFull()->schema([
                     TextInput::make('name')
                         ->label('昵称')
@@ -70,13 +72,14 @@ class UserResource extends Resource
                     TextInput::make('email')
                         ->label('邮箱')
                         ->email()
-                        ->required()
+                        ->required(fn (?User $record): bool => $record === null || filled($record->email))
+                        ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null)
                         ->maxLength(255)
                         ->unique(ignoreRecord: true),
                     TextInput::make('phone')
                         ->label('手机号')
                         ->tel()
-                        ->nullable()
+                        ->required(fn (?User $record, Get $get): bool => $record !== null && blank($record->email) && blank($get('email')))
                         ->maxLength(20)
                         ->rule('regex:/^1[3-9]\d{9}$/')
                         ->unique(ignoreRecord: true),
@@ -89,6 +92,7 @@ class UserResource extends Resource
                         ->nullable()
                         ->dehydrated(fn (?string $state): bool => filled($state))
                         ->rule(Password::default())
+                        ->rule(new \App\Rules\PasswordByteLimit)
                         ->confirmed()
                         ->validationMessages([
                             'min' => '新密码至少需要 8 个字符。',
@@ -143,6 +147,16 @@ class UserResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->placeholder('未填写'),
+                TextColumn::make('registration_channel')->label('注册来源')->placeholder('历史未记录')
+                    ->formatStateUsing(fn (?string $state): string => match ($state) { 'mini' => '小程序', 'web' => '网站', default => '历史未记录' })
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('mini_binding_status')->label('微信关联')->state(function (User $record): string {
+                    if (! \Illuminate\Support\Facades\Schema::hasTable('wechat_mini_bindings')) return '尚未启用';
+                    return \Illuminate\Support\Facades\DB::table('wechat_mini_bindings')->where('user_id', $record->id)
+                        ->where('appid', config('services.wechat_mini.app_id'))->exists() ? '已关联' : '未关联';
+                })->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('phone_verified_at')->label('手机号验证时间')->dateTime()->placeholder('未验证')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('role')
                     ->label('角色')
                     ->badge()
@@ -183,6 +197,7 @@ class UserResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                SelectFilter::make('registration_channel')->label('注册来源')->options(['mini'=>'小程序','web'=>'网站','unknown'=>'历史未记录'])->visible(fn () => \Illuminate\Support\Facades\Schema::hasColumn('users', 'registration_channel'))->query(function ($query, array $data) { if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'registration_channel')) return $query; $value=$data['value'] ?? null; if ($value === 'unknown') $query->whereNull('registration_channel'); elseif (in_array($value, ['mini','web','web_admin'], true)) $query->where('registration_channel', $value); return $query; }),
                 SelectFilter::make('status')
                     ->label('状态')
                     ->options(User::STATUSES),
@@ -237,19 +252,24 @@ class UserResource extends Resource
             ])
             ->recordActions([
                 Action::make('submissionQualification')->label('投稿资格记录')
-                    ->url(fn (User $record) => '/admin/submission-applications?search='.urlencode($record->email)),
+                    ->url(fn (User $record) => '/admin/submission-applications?search='.urlencode($record->email ?? $record->name)),
                 EditAction::make()->modalWidth('5xl')->stickyModalHeader()->stickyModalFooter()
                     ->using(function (User $record, array $data, AdminUserManagementService $service): User {
                         $operator = auth()->user();
                         abort_unless($operator instanceof User, 403);
 
                         $newPassword = $data['new_password'] ?? null;
-                        unset($data['new_password'], $data['new_password_confirmation']);
+                        $version = isset($data['profile_version']) ? (int) $data['profile_version'] : null;
+                        unset($data['new_password'], $data['new_password_confirmation'], $data['profile_version']);
 
-                        $audit = app(AdminAuditService::class);
-                        $before = $audit->userState($record);
-                        $record->update($data);
-                        $audit->record($operator, 'user.profile_updated', $record, $before, $audit->userState($record));
+                        try {
+                            $record = $service->updateProfile($record, $operator, $data, $version);
+                        } catch (\Illuminate\Validation\ValidationException $error) {
+                            if (isset($error->errors()['profile_version'])) {
+                                Notification::make()->danger()->title('资料已更新，当前修改未保存')->body('请关闭后重新打开编辑窗口，再核对最新资料。')->send();
+                            }
+                            throw $error;
+                        }
 
                         if (filled($newPassword)) {
                             $service->resetPassword($record, $operator, $newPassword);
@@ -504,7 +524,7 @@ class UserResource extends Resource
                     return;
                 }
 
-                app(\App\Services\PhotoStorage::class)->diskForKey($file)->delete($file);
+                // 移除按钮只更新草稿；成功保存后再删除旧头像，避免取消或版本冲突时丢图。
             });
     }
 

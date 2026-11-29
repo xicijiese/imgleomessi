@@ -101,6 +101,16 @@ class ReportResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                SelectFilter::make('submission_channel')->label('提交渠道')
+                    ->options(['mini' => '小程序', 'web' => 'WEB', 'unknown' => '历史未标记'])
+                    ->visible(fn () => \Illuminate\Support\Facades\Schema::hasColumn('reports', 'submission_channel'))
+                    ->query(function ($query, array $data) {
+                        if (! \Illuminate\Support\Facades\Schema::hasColumn('reports', 'submission_channel')) return $query;
+                        $value = $data['value'] ?? null;
+                        if ($value === 'unknown') $query->whereNull('submission_channel');
+                        elseif (in_array($value, ['mini', 'web'], true)) $query->where('submission_channel', $value);
+                        return $query;
+                    }),
                 SelectFilter::make('status')
                     ->label('状态')
                     ->options(Report::STATUSES),

@@ -105,6 +105,14 @@ class CommentResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                SelectFilter::make('submission_channel')
+                    ->label('提交渠道')
+                    ->options(['mini' => '小程序', 'legacy' => '网站或历史未标记（无法细分）'])
+                    ->query(function ($query, array $data) {
+                        if (($data['value'] ?? null) === 'mini') $query->where('meta->submission_channel', 'mini');
+                        elseif (($data['value'] ?? null) === 'legacy') $query->where(fn ($q) => $q->whereNull('meta->submission_channel')->orWhere('meta->submission_channel', '!=', 'mini'));
+                        return $query;
+                    }),
                 SelectFilter::make('status')
                     ->label('状态')
                     ->options(Comment::STATUSES),

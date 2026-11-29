@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class MiniBannerMedia
+{
+    public function upload(User $actor, UploadedFile $file): string
+    {
+        abort_unless(User::find($actor->id)?->isAdministrator(), 403);
+        Validator::make(['image' => $file], ['image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096']])->validate();
+        $source = @imagecreatefromstring($file->get());
+        if (! $source) throw ValidationException::withMessages(['image' => '无法读取图片，请重新选择。']);
+        $ratio = min(1, 2048 / max(imagesx($source), imagesy($source)));
+        $image = imagecreatetruecolor(max(1, (int) (imagesx($source) * $ratio)), max(1, (int) (imagesy($source) * $ratio)));
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagecopyresampled($image, $source, 0, 0, 0, 0, imagesx($image), imagesy($image), imagesx($source), imagesy($source));
+        ob_start();
+        $encoded = imagewebp($image, null, 85);
+        $bytes = ob_get_clean();
+        imagedestroy($image);
+        imagedestroy($source);
+        if (! $encoded || ! $bytes) throw ValidationException::withMessages(['image' => '图片处理失败，请重新选择。']);
+        $key = 'settings/mini-banners/'.Str::uuid().'.webp';
+        if (! app(PhotoStorage::class)->diskForKey()->put($key, $bytes, ['visibility' => 'public'])) {
+            throw ValidationException::withMessages(['image' => '图片未能保存，请重试。']);
+        }
+
+        return $key;
+    }
+
+    public function url(mixed $key): ?string
+    {
+        if (! is_string($key) || ! preg_match('~^settings/mini-banners/[0-9a-f-]{36}\.webp$~D', $key)) return null;
+        $storage = app(PhotoStorage::class);
+        if (! $storage->diskForKey($key)->exists($key)) return null;
+
+        return $storage->url($key);
+    }
+}

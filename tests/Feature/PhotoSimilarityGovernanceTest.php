@@ -84,7 +84,8 @@ class PhotoSimilarityGovernanceTest extends TestCase
         $run = PhotoGovernanceRun::query()->create(['type' => 'duplicates', 'operated_by' => User::factory()->create(['role' => 'admin', 'status' => 'active'])->id]);
         ProcessPhotoGovernance::dispatch($run->id);
         $this->assertSame('pending', $run->fresh()->status);
-        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--tries' => 1, '--timeout' => 120])->assertExitCode(0);
+        // 命令与全量测试共用PHP进程，测试框架累计内存不应触发独立生产worker的128MB默认上限。
+        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--tries' => 1, '--timeout' => 120, '--memory' => 512])->assertExitCode(0);
         $this->assertSame('done', $run->fresh()->status);
         $this->assertSame(1, $run->fresh()->result_count);
         $this->assertTrue(app(QueueWorkerStatus::class)->available());

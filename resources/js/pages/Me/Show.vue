@@ -27,12 +27,13 @@ interface SummaryPayload {
 
 interface UserPayload {
     name: string;
-    email: string;
+    email: string | null;
     status_label: string;
     is_banned: boolean;
     banned_until: string | null;
     ban_reason: string | null;
     created_at: string | null;
+    profile_version: number | null;
     profile_public: boolean;
     profile_bio: string | null;
     public_profile_url: string;
@@ -89,6 +90,7 @@ const root = ref<HTMLElement | null>(null);
 useArchiveBrowserMotion(root);
 
 const publicProfileForm = useForm({
+    profile_version: props.me.user.profile_version,
     profile_public: props.me.user.profile_public,
     profile_bio: props.me.user.profile_bio ?? '',
 });
@@ -96,6 +98,7 @@ const publicProfileForm = useForm({
 const submitPublicProfile = () => {
     publicProfileForm.patch('/me/public-profile', {
         preserveScroll: true,
+        onSuccess: () => { publicProfileForm.profile_version = props.me.user.profile_version; },
     });
 };
 
@@ -355,6 +358,10 @@ const statItems = [
                                     role="alert"
                                 >
                                     {{ publicProfileForm.errors.profile_bio }}
+                                </p>
+                                <p v-if="publicProfileForm.errors.profile_version" class="error" role="alert">
+                                    {{ publicProfileForm.errors.profile_version }}
+                                    <Link href="/me">重新读取资料（放弃当前修改）</Link>
                                 </p>
                                 <button
                                     class="primary"

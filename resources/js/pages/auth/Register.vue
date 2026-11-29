@@ -10,6 +10,8 @@ import AuthBase from '@/layouts/auth/AuthArchiveLayout.vue';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 import { Form, Head } from '@inertiajs/vue3';
+
+defineProps<{ canRegisterWithPhoneOnly: boolean }>();
 </script>
 
 <template>
@@ -67,10 +69,11 @@ import { Form, Head } from '@inertiajs/vue3';
 
                 <div class="auth-field">
                     <Label for="email"
-                        >邮箱地址
-                        <span class="text-red-600" aria-hidden="true"
-                            >*</span
-                        ></Label
+                        >邮箱地址{{
+                            canRegisterWithPhoneOnly
+                                ? '（与手机号至少填一项）'
+                                : '（必填）'
+                        }}</Label
                     >
                     <Input
                         class="auth-input"
@@ -80,7 +83,7 @@ import { Form, Head } from '@inertiajs/vue3';
                             errors.email ? 'email-error' : undefined
                         "
                         type="email"
-                        required
+                        :required="!canRegisterWithPhoneOnly"
                         autocomplete="email"
                         name="email"
                         placeholder="请输入邮箱地址"
@@ -95,10 +98,11 @@ import { Form, Head } from '@inertiajs/vue3';
 
                 <div class="auth-field">
                     <Label for="phone"
-                        >手机号码
-                        <span class="text-red-600" aria-hidden="true"
-                            >*</span
-                        ></Label
+                        >手机号码{{
+                            canRegisterWithPhoneOnly
+                                ? '（与邮箱至少填一项）'
+                                : '（选填）'
+                        }}</Label
                     >
                     <Input
                         class="auth-input"
@@ -108,7 +112,6 @@ import { Form, Head } from '@inertiajs/vue3';
                             errors.phone ? 'phone-error' : undefined
                         "
                         type="tel"
-                        required
                         autocomplete="tel"
                         inputmode="tel"
                         maxlength="11"

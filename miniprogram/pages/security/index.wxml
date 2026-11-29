@@ -1,0 +1,25 @@
+<view class="screen theme-{{theme}}">
+  <view class="navigation" style="padding-top:{{top}}px;"><view class="detail-navigation" style="height:{{navHeight}}px;padding-right:{{capsuleWidth}}px;"><button hover-class="none" hover-stop-propagation="true" class="native-button detail-back" bindtap="back">‹ 返回</button></view></view>
+  <view class="account-content">
+    <text class="account-title">账号安全</text><text class="account-description">小程序与网站共用同一个账号</text>
+    <view wx:if="{{completed}}" class="account-result"><text class="account-title">微信关联已解除</text><text>原账号、收藏和评论仍保留，可使用已验证邮箱和原密码登录网站。当前小程序已退出。</text><button hover-class="none" hover-stop-propagation="true" class="native-button auth-primary" bindtap="login">返回登录</button></view>
+    <text wx:elif="{{loading}}" class="account-note">正在读取账号安全信息…</text>
+    <block wx:elif="{{summary}}">
+      <view class="account-group"><text class="account-heading">登录与联系信息</text>
+        <view class="account-row"><text>微信关联</text><text>已关联</text></view>
+        <button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="profile"><text>手机号</text><text>{{summary.phone || '未绑定'}}{{summary.phone ? summary.phone_verified ? ' · 已验证' : ' · 未验证' : ''}} ›</text></button>
+        <button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="profile"><text>邮箱</text><text>{{summary.email || '未绑定'}}{{summary.email ? summary.email_verified ? ' · 已验证' : ' · 未验证' : ''}} ›</text></button>
+        <button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="password"><text>登录密码</text><text>{{summary.has_password ? '已设置' : '未设置'}} ›</text></button>
+      </view><text class="account-note">手机号、邮箱在个人资料中修改。手填手机号未验证，不作为可靠的备用方式。</text>
+      <view class="account-group"><text class="account-heading">微信关联管理</text><text class="account-note">解除后，当前微信将不能直接登录此账号；账号及收藏、评论仍保留。</text><button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="startUnlink">解除微信关联 ›</button></view>
+      <text class="account-note">请先确保仍能使用其他可靠方式登录原账号。</text>
+    </block>
+    <view wx:if="{{error && !dialog}}" class="auth-error"><text>{{error}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="load">重新加载</button><button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="login">重新登录</button></view>
+  </view>
+  <view wx:if="{{dialog}}" class="account-overlay"><scroll-view scroll-y class="account-dialog"><text class="account-title">解除微信关联</text><text class="account-description">会退出当前关联的小程序登录，WEB登录保持；不会删除账号、收藏或评论。</text>
+    <input class="auth-input" password value="{{password}}" maxlength="2048" bindinput="input" placeholder="请输入原账号密码" disabled="{{busy}}"/>
+    <button hover-class="none" hover-stop-propagation="true" class="native-button account-verify" bindtap="{{(busy) ? 'ignoreTap' : 'verify'}}" aria-disabled="{{busy}}">{{verified ? '当前微信身份已重新验证' : '重新验证当前微信身份'}}</button>
+    <checkbox-group bindchange="confirm"><label class="account-check"><checkbox value="confirm" checked="{{confirmed}}" disabled="{{busy}}" color="#997800"/><text>我确认可以用已验证邮箱和密码登录，并知晓解绑影响。</text></label></checkbox-group>
+    <text class="auth-error" wx:if="{{error}}">{{error}}</text><view class="account-actions"><button hover-class="none" hover-stop-propagation="true" class="native-button" bindtap="{{(busy) ? 'ignoreTap' : 'close'}}" aria-disabled="{{busy}}">取消</button><button hover-class="none" hover-stop-propagation="true" class="native-button auth-primary" bindtap="{{(busy) ? 'ignoreTap' : 'unlink'}}" aria-disabled="{{busy}}">{{busy ? '处理中…' : '确认解除关联'}}</button></view>
+  </scroll-view></view>
+</view>

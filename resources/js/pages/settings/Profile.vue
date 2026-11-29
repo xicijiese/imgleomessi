@@ -23,12 +23,14 @@ import SettingsLayout from '@/layouts/settings/Layout.vue';
 interface Props {
     mustVerifyEmail: boolean;
     status?: string;
+    settingsCenter: { user: { profile_version: number | null } };
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const page = usePage();
 const user = page.props.auth.user;
+const profileVersion = ref(props.settingsCenter.user.profile_version);
 
 const avatarInput = ref<HTMLInputElement | null>(null);
 const cropViewport = ref<HTMLElement | null>(null);
@@ -342,8 +344,14 @@ onBeforeUnmount(() => {
             <Form
                 v-bind="ProfileController.update.form()"
                 class="profile-form"
+                @success="profileVersion = props.settingsCenter.user.profile_version"
                 v-slot="{ errors, processing, recentlySuccessful }"
             >
+                <input v-if="profileVersion !== null" type="hidden" name="profile_version" :value="profileVersion" />
+                <div v-if="errors.profile_version" role="alert">
+                    <InputError :message="errors.profile_version" />
+                    <Link href="/settings/profile">重新读取资料（放弃当前修改）</Link>
+                </div>
                 <section class="profile-panel">
                     <div class="profile-section-heading">
                         <h2>头像与基本资料</h2>
@@ -438,20 +446,20 @@ onBeforeUnmount(() => {
                 <section class="profile-panel">
                     <div class="profile-section-heading">
                         <h2>联系方式</h2>
-                        <p>请填写可使用的邮箱。手机号码可留空。</p>
+                        <p>{{ user.email ? '请填写可使用的邮箱。手机号码可留空。' : '邮箱可选填。未添加邮箱时，请保留手机号码。' }}</p>
                     </div>
                     <div class="grid gap-2">
                         <Label for="email"
                             >邮箱地址
-                            <span class="field-hint">必填</span></Label
+                            <span class="field-hint">{{ user.email ? '必填' : '选填' }}</span></Label
                         >
                         <Input
                             id="email"
                             type="email"
                             class="profile-input"
                             name="email"
-                            :default-value="user.email"
-                            required
+                            :default-value="user.email ?? undefined"
+                            :required="Boolean(user.email)"
                             autocomplete="username"
                             placeholder="请输入邮箱地址"
                         />
@@ -461,7 +469,7 @@ onBeforeUnmount(() => {
                     <div class="grid gap-2">
                         <Label for="phone"
                             >手机号码
-                            <span class="field-hint">选填</span></Label
+                            <span class="field-hint">{{ user.email ? '选填' : '未填邮箱时必填' }}</span></Label
                         >
                         <Input
                             id="phone"
@@ -475,7 +483,7 @@ onBeforeUnmount(() => {
                         <InputError class="mt-2" :message="errors.phone" />
                     </div>
                     <div
-                        v-if="mustVerifyEmail && !user.email_verified_at"
+                        v-if="mustVerifyEmail && user.email && !user.email_verified_at"
                         class="profile-verification"
                     >
                         <p class="-mt-4 text-sm text-muted-foreground">

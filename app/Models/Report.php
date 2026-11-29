@@ -29,6 +29,8 @@ class Report extends Model
     ];
 
     protected $fillable = [
+        'submission_channel',
+        'mini_request_id',
         'user_id',
         'target_type',
         'target_id',

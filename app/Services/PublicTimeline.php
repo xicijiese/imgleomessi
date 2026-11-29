@@ -25,6 +25,16 @@ class PublicTimeline
 
     public function __construct(private readonly HomepageSettings $settings, private readonly PublicSeo $seo) {}
 
+    /** 小程序只需年份与数量，不装载整库图片和逐年相册封面。 */
+    public function yearOptions(): array
+    {
+        $year = 'COALESCE(CAST(photos.event_year AS CHAR), SUBSTR(photos.event_date, 1, 4))';
+
+        return $this->publicDatedPhotosQuery()->selectRaw($year.' AS timeline_year, COUNT(*) AS photos_count')
+            ->groupByRaw($year)->orderByDesc('timeline_year')->get()
+            ->map(fn (Photo $row): array => ['year' => (int) $row->getAttribute('timeline_year'), 'count' => (int) $row->getAttribute('photos_count')])->all();
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -72,7 +82,7 @@ class PublicTimeline
         $this->applySort($query, $filters['sort']);
 
         /** @var LengthAwarePaginator<int, Photo> $paginator */
-        $paginator = $query->paginate(self::PER_PAGE)->withQueryString();
+        $paginator = $query->paginate(self::PER_PAGE, ['*'], 'page', $request->integer('page', 1))->withQueryString();
         $albums = $this->albumCardsForPeriod($year, null, $filters);
 
         return [
@@ -119,7 +129,7 @@ class PublicTimeline
         $this->applySort($query, $filters['sort']);
 
         /** @var LengthAwarePaginator<int, Photo> $paginator */
-        $paginator = $query->paginate(self::PER_PAGE)->withQueryString();
+        $paginator = $query->paginate(self::PER_PAGE, ['*'], 'page', $request->integer('page', 1))->withQueryString();
         $albums = $this->albumCardsForPeriod($year, $month, $filters);
         $monthLabel = $this->monthLabel($month);
 

@@ -14,6 +14,7 @@ class UserLoginHistory extends Model
         'ip_address',
         'user_agent',
         'logged_in_at',
+        'channel',
     ];
 
     protected function casts(): array

@@ -250,8 +250,16 @@ class BadgeOperationsTest extends TestCase
         $this->badge(['rule_type' => 'anniversary', 'starts_on' => now('Asia/Shanghai')->toDateString(), 'ends_on' => now('Asia/Shanghai')->toDateString()]);
         foreach (['disabled', 'banned'] as $status) {
             $user = User::factory()->create(['status' => $status]);
-            $this->actingAs($user)->get('/photos')->assertOk();
-            $this->actingAs($user)->patch('/me/badges/1/equip')->assertForbidden();
+            if ($status === 'disabled') {
+                $this->actingAs($user)->get('/photos')->assertRedirect(route('login'));
+                $this->assertGuest();
+                $this->get('/photos')->assertOk();
+                $this->actingAs($user)->patch('/me/badges/1/equip')->assertRedirect(route('login'));
+                $this->assertGuest();
+            } else {
+                $this->actingAs($user)->get('/photos')->assertOk();
+                $this->actingAs($user)->patch('/me/badges/1/equip')->assertForbidden();
+            }
         }
         $this->assertDatabaseCount('user_badges', 0);
     }

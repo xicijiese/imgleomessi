@@ -1,0 +1,37 @@
+{
+    "pages": [
+        "pages/home/index",
+        "pages/gallery/index",
+        "pages/photo/index",
+        "pages/albums/index",
+        "pages/album/index",
+        "pages/topics/index",
+        "pages/topic/index",
+        "pages/timeline/index",
+        "pages/login/index",
+        "pages/bind/index",
+        "pages/security/index",
+        "pages/password/index",
+        "pages/favorites/index",
+        "pages/contributions/index",
+        "pages/reports/index",
+        "pages/me/index",
+        "pages/about/index",
+        "pages/badges/index",
+        "pages/notifications/index",
+        "pages/support/index",
+        "pages/thanks/index",
+        "pages/profile/index",
+        "pages/settings/index",
+        "pages/appearance/index",
+        "pages/poster/index",
+        "pages/shares/index"
+    ],
+    "window": {
+        "navigationStyle": "custom",
+        "backgroundColor": "#171717",
+        "backgroundTextStyle": "light"
+    },
+    "style": "v2",
+    "sitemapLocation": "sitemap.json"
+}

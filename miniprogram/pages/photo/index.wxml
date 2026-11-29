@@ -1,0 +1,29 @@
+<view class="screen theme-{{theme}}">
+  <mini-correction id="correction" photo-id="{{response.photo.id}}" theme="{{theme}}"/>
+  <view class="navigation" style="padding-top:{{top}}px;"><view class="detail-navigation" style="height:{{navHeight}}px;padding-right:{{capsuleWidth}}px;"><button hover-class="none" hover-stop-propagation="true" class="native-button detail-back" bindtap="back">‹ 返回</button></view></view>
+  <view class="detail-content">
+    <view wx:if="{{loading}}" class="feedback"><view class="detail-skeleton"/><text>正在加载图片资料…</text></view>
+    <view wx:elif="{{unavailable}}" class="feedback"><text>图片暂不可查看</text><text>内容可能已下架或不再公开。</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="back">返回浏览</button></view>
+    <view wx:elif="{{error}}" class="feedback"><text>图片详情未能加载</text><text>{{error}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="retry">重新加载</button></view>
+    <block wx:elif="{{response}}">
+      <button hover-class="none" hover-stop-propagation="true" class="native-button main-photo" bindtap="{{(mediaBusy) ? 'ignoreTap' : 'preview'}}" aria-disabled="{{mediaBusy}}" aria-label="预览完整展示图"><image wx:if="{{response.photo.image_url}}" src="{{response.photo.image_url}}" mode="widthFix" data-src="{{response.photo.image_url}}" data-fallback="{{response.photo.fallback_url}}" data-key="response.photo.image_url" binderror="imageError"/><view wx:else class="photo-placeholder">展示图暂不可用</view></button>
+      <view class="preview-caption">{{mediaBusy ? '正在准备展示图…' : '点击预览完整展示图'}}</view>
+      <view wx:if="{{mediaError}}" class="media-feedback"><text>{{mediaError}}</text></view>
+      <view class="detail-copy"><text class="detail-title">{{response.photo.title}}</text>
+        <view class="facts-row"><view class="info-field"><text class="field-label">生涯阶段</text><text>{{career || '待补充'}}</text></view><view class="info-field"><text class="field-label">年份</text><text>{{response.photo.year || '待考证'}}</text></view></view>
+        <view class="facts-row"><view class="info-field"><text class="field-label">所属相册</text><block wx:if="{{response.photo.albums.length}}"><button hover-class="none" hover-stop-propagation="true" wx:for="{{response.photo.albums}}" wx:key="slug" class="native-button album-link" bindtap="openAlbum" data-slug="{{item.slug}}">{{item.title}}</button></block><text wx:else>待关联</text></view><view class="info-field"><text class="field-label">来源平台</text><text>{{source || '待补充'}}</text></view></view>
+        <view class="tags-field"><text class="field-label">标签</text><view wx:if="{{response.photo.tags.length}}" class="photo-tags"><text wx:for="{{response.photo.tags}}" wx:key="*this">{{item}}</text></view><text wx:else>待补充</text></view>
+        <button hover-class="none" hover-stop-propagation="true" class="native-button correction" bindtap="openCorrection">补充/纠错资料</button>
+        <view class="extra-note">图片版权归原权利人所有。浏览展示图不代表取得转载或商业使用许可。<button hover-class="none" hover-stop-propagation="true" class="native-button copyright-link" bindtap="copyright">版权与下架联系</button></view>
+      </view>
+      <mini-comments id="comments" bind:replyfocus="scrollReply" photo-id="{{response.photo.id}}" theme="{{theme}}"/>
+      <view wx:if="{{response.suggestions.length}}" class="detail-section"><text class="section-heading">你可能还喜欢</text><view class="waterfall"><view wx:for="{{columns}}" wx:for-item="column" wx:for-index="columnIndex" wx:key="index" class="photo-column"><button hover-class="none" hover-stop-propagation="true" wx:for="{{column}}" wx:key="id" class="native-button photo" data-id="{{item.id}}" bindtap="openPhoto" aria-label="{{item.title}}"><image wx:if="{{item.image_url}}" src="{{item.image_url}}" mode="widthFix" lazy-load data-src="{{item.image_url}}" data-fallback="{{item.fallback_url}}" data-key="columns[{{columnIndex}}][{{index}}].image_url" binderror="imageError"/><view wx:else class="photo-placeholder">展示图待补充</view></button></view></view></view>
+    </block>
+  </view>
+  <view wx:if="{{response && !loading && !error && !unavailable}}" class="detail-actions">
+    <button hover-class="none" hover-stop-propagation="true" class="native-button" bindtap="{{(interactionBusy) ? 'ignoreTap' : 'interact'}}" data-kind="favorite" aria-disabled="{{interactionBusy}}"><image src="/assets/icons/lucide/bookmark-{{theme}}.png"/><text>{{favorite ? '已收藏' : '收藏'}}</text></button>
+    <button hover-class="none" hover-stop-propagation="true" class="native-button" bindtap="{{(interactionBusy) ? 'ignoreTap' : 'interact'}}" data-kind="like" aria-disabled="{{interactionBusy}}"><image src="/assets/icons/lucide/heart-{{theme}}.png"/><text>{{like ? '已点赞' : '点赞'}}</text></button>
+    <button hover-class="none" hover-stop-propagation="true" class="native-button" open-type="share"><image src="/assets/icons/lucide/share-2-{{theme}}.png"/><text>分享</text></button>
+    <button hover-class="none" hover-stop-propagation="true" class="native-button" bindtap="scrollComments"><image src="/assets/icons/lucide/message-circle-{{theme}}.png"/><text>评论</text></button>
+  </view>
+</view>

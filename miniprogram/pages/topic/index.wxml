@@ -1,0 +1,17 @@
+<view class="screen theme-{{theme}}">
+  <view class="navigation" style="padding-top:{{top}}px"><view class="detail-navigation" style="height:{{navHeight}}px;padding-right:{{capsuleWidth}}px"><button hover-class="none" hover-stop-propagation="true" class="native-button detail-back" bindtap="back">‹ 返回</button></view></view>
+  <view class="detail-content">
+    <view wx:if="{{loading}}" class="feedback"><view class="detail-skeleton"/><text>正在加载专题…</text></view>
+    <view wx:elif="{{unavailable}}" class="feedback"><text>专题暂不可查看</text><text>内容可能已停用或下架。</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="back">返回专题列表</button></view>
+    <view wx:elif="{{error}}" class="feedback"><text>{{error}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="retry">重新加载</button></view>
+    <block wx:elif="{{response}}">
+      <image wx:if="{{response.topic.image_url}}" class="topic-hero" src="{{response.topic.image_url}}" mode="aspectFill" binderror="coverError"/>
+      <view class="topic-header"><button hover-class="none" class="native-button content-share" open-type="share">分享</button><text class="topic-detail-title">{{response.topic.title}}</text><text class="topic-count">{{response.topic.count}} 本关联相册</text></view>
+      <view wx:if="{{response.topic.description}}" class="topic-guide"><text class="guide-text {{descriptionOpen ? '' : 'guide-collapsed'}}">{{response.topic.description}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button guide-toggle" bindtap="toggleDescription">{{descriptionOpen ? '收起介绍' : '展开介绍'}}</button></view>
+      <text class="section-heading related-heading">相关相册</text>
+      <view wx:if="{{!items.length}}" class="feedback"><text>暂无关联相册</text><text>相册整理后会在这里展示。</text></view>
+      <view wx:else class="album-grid"><button hover-class="none" hover-stop-propagation="true" wx:for="{{items}}" wx:key="slug" class="native-button album-card" data-slug="{{item.slug}}" bindtap="openAlbum" aria-label="{{item.title}}"><view class="album-cover"><image wx:if="{{item.image_url}}" src="{{item.image_url}}" mode="aspectFill" lazy-load data-index="{{index}}" data-src="{{item.image_url}}" data-fallback="{{item.fallback_url}}" binderror="imageError"/><view wx:else class="album-placeholder">封面待补充</view></view><text class="album-title">{{item.title}}</text><text class="album-count">{{item.count}} 张公开影像</text></button></view>
+      <view wx:if="{{moreBusy}}" class="end">正在加载更多…</view><view wx:elif="{{moreError}}" class="feedback"><text>{{moreError}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="retryMore">{{reloadRequired ? '重新加载列表' : '重试加载'}}</button></view><view wx:elif="{{items.length}}" class="end"><text>已展示 {{items.length}} / {{response.topic.count}} 本相册</text><button hover-class="none" hover-stop-propagation="true" wx:if="{{response.albums.has_more}}" class="native-button more-button" bindtap="retryMore">加载更多</button><text wx:else>已显示全部关联相册</text></view>
+    </block>
+  </view>
+</view>

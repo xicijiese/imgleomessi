@@ -94,6 +94,8 @@ class SharePromotion
 
     public function available(ShareLink $link): array
     {
+        // 小程序凭证不作为网站短链、网站海报或网站计数入口使用。
+        abort_if($link->channel === 'mini_friend', 404);
         abort_unless($link->is_active, 410, '分享链接已停用');
         if ($link->user_id) {
             abort_unless($this->enabledUser($link->user), 410, '分享链接暂不可用');

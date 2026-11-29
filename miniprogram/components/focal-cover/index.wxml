@@ -1,0 +1,1 @@
+<view class="focal-box"><image class="focal-image" src="{{src}}" mode="aspectFill" lazy-load style="{{imageStyle}}" data-src="{{src}}" bindload="loaded" binderror="failed"/></view>

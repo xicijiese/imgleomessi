@@ -42,7 +42,7 @@ class PublicPhotoDetail
         ];
     }
 
-    private function photo(string $uuid): Photo
+    public function photo(string $uuid): Photo
     {
         return $this->publicPhotosQuery()
             ->where('uuid', $uuid)

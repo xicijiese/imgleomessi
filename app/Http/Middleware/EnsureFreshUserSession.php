@@ -16,14 +16,16 @@ class EnsureFreshUserSession
         $sessionUserId = $request->session()->get('user_session_user_id');
         $currentVersion = max(1, (int) ($user?->session_version ?? 1));
 
-        if ($user && (int) $sessionUserId === (int) $user->getKey() && $request->session()->has('user_session_version')) {
-            if ((int) $request->session()->get('user_session_version') !== $currentVersion) {
+        if ($user) {
+            $stamped = (int) $sessionUserId === (int) $user->getKey() && $request->session()->has('user_session_version');
+            if ($user->isDisabled() || ($stamped && (int) $request->session()->get('user_session_version') !== $currentVersion)
+                || (! $stamped && $currentVersion > 1)) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
                 return redirect()->route('login')->withErrors([
-                    'email' => '你的登录会话已被管理员撤销，请重新登录。',
+                    'email' => '你的登录已失效或账号暂不可用，请重新登录。',
                 ]);
             }
         }

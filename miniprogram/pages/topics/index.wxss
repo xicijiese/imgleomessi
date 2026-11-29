@@ -1,0 +1,10 @@
+@import "../gallery/index.wxss";
+/* 已确认M04 V2：单列宽封面与标题搜索，沿用琥珀明暗。 */
+.topic-list{display:flex;flex-direction:column}
+.topic-card{display:block;width:100%!important;min-width:0;text-align:left;margin-bottom:40rpx!important;font-weight:400;line-height:1.7}
+.topic-cover,.topic-placeholder{width:100%;height:360rpx;border-radius:24rpx;background:var(--surface)}
+.topic-placeholder{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:26rpx}
+.topic-heading{display:flex;align-items:center;justify-content:space-between;font-size:36rpx;font-weight:600;margin-top:18rpx;word-break:break-all}
+.topic-heading text:first-child{flex:1;min-width:0;margin-right:20rpx}
+.topic-description{display:block;color:var(--muted);font-size:26rpx;margin-top:12rpx;word-break:break-all}
+.search-label{font-size:26rpx;color:var(--muted);word-break:break-all}

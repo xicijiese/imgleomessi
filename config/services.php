@@ -2,6 +2,22 @@
 
 return [
 
+    'wechat_mini' => [
+        'auth_enabled' => env('WECHAT_MINI_AUTH_ENABLED', false),
+        'email_binding_enabled' => env('WECHAT_MINI_EMAIL_BINDING_ENABLED', false),
+        'share_environment' => env('WECHAT_MINI_SHARE_ENVIRONMENT', env('APP_ENV') === 'production' ? 'release' : 'develop'),
+        'app_id' => env('WECHAT_MINI_APP_ID'),
+        'app_secret' => env('WECHAT_MINI_APP_SECRET'),
+        // 专用审核配置不改变网站图片存储方式；未启用时沿用既有后台配置。
+        'avatar_safety' => [
+            'enabled' => env('WECHAT_MINI_AVATAR_SAFETY_ENABLED', false),
+            'secret_id' => env('WECHAT_MINI_AVATAR_SECRET_ID', ''),
+            'secret_key' => env('WECHAT_MINI_AVATAR_SECRET_KEY', ''),
+            'bucket' => env('WECHAT_MINI_AVATAR_BUCKET', ''),
+            'region' => env('WECHAT_MINI_AVATAR_REGION', ''),
+        ],
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

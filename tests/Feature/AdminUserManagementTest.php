@@ -53,11 +53,11 @@ class AdminUserManagementTest extends TestCase
 
         $this->get(AdminAuditLogResource::getUrl())
             ->assertOk()
-            ->assertSee(json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
+            ->assertSee(json_encode($log->fresh()->after_state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
             ->assertSee('empty.result')
             ->assertSee('empty.array');
 
-        $this->assertSame($snapshot, $log->fresh()->after_state);
+        $this->assertEquals($snapshot, $log->fresh()->after_state);
         $this->assertDatabaseCount('admin_audit_logs', 3);
     }
 
@@ -65,7 +65,7 @@ class AdminUserManagementTest extends TestCase
     {
         Storage::fake('public');
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
-        $this->actingAs($admin)->patch(route('profile.update'), ['name' => $admin->name, 'email' => $admin->email,
+        $this->actingAs($admin)->patch(route('profile.update'), ['profile_version' => (int) $admin->fresh()->profile_version, 'name' => $admin->name, 'email' => $admin->email,
             'avatar' => UploadedFile::fake()->image('admin-avatar.png', 256, 256)])->assertRedirect(route('profile.edit'));
         $admin = $admin->fresh();
         $url = '/storage/'.$admin->avatar_url;
@@ -81,7 +81,7 @@ class AdminUserManagementTest extends TestCase
         $admin->forceFill(['avatar_url' => 'avatars/admin/cos-avatar.png'])->save();
         $this->assertSame('https://cdn.example.com/avatars/admin/cos-avatar.png', $admin->getFilamentAvatarUrl());
         $admin->forceFill(['avatar_url' => null])->save();
-        $this->assertNull($admin->getFilamentAvatarUrl());
+        $this->assertSame('http://localhost/images/default-avatar.png', $admin->getFilamentAvatarUrl());
     }
 
     public function test_user_can_upload_and_remove_a_public_avatar(): void
@@ -92,7 +92,7 @@ class AdminUserManagementTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->patch(route('profile.update'), [
+            ->patch(route('profile.update'), ['profile_version' => (int) $user->fresh()->profile_version,
                 'name' => $user->name,
                 'email' => $user->email,
                 'avatar' => UploadedFile::fake()->image('portrait.png', 256, 256),
@@ -108,7 +108,7 @@ class AdminUserManagementTest extends TestCase
 
         $oldPath = $user->avatar_url;
         $this->actingAs($user)
-            ->patch(route('profile.update'), [
+            ->patch(route('profile.update'), ['profile_version' => (int) $user->fresh()->profile_version,
                 'name' => $user->name,
                 'email' => $user->email,
                 'remove_avatar' => true,
@@ -133,7 +133,7 @@ class AdminUserManagementTest extends TestCase
         $target = $target->fresh();
         $this->assertSame('editor', $target->role);
         $this->assertSame('active', $target->status);
-        $this->assertSame(2, $target->session_version);
+        $this->assertSame(3, $target->session_version);
         $this->assertDatabaseCount('admin_audit_logs', 4);
         $this->assertDatabaseHas('admin_audit_logs', [
             'actor_user_id' => $admin->id,

@@ -79,40 +79,25 @@ const dialog = ref<HTMLDialogElement | null>(null);
 const panelTitleId = useId();
 const isApplying = ref(false);
 let panelMotion: gsap.core.Tween | undefined;
-const quickGroups = computed(() =>
-    props.filterOptions.category_groups.filter((group) =>
-        ['生涯阶段', '年份'].includes(group.name),
-    ),
+const categoryOrder = [
+    'career-stage',
+    'competition',
+    'season',
+    'year',
+    'scene',
+];
+const visibleGroups = computed(() =>
+    props.filterOptions.category_groups
+        .filter((group) => categoryOrder.includes(group.slug))
+        .sort(
+            (a, b) =>
+                categoryOrder.indexOf(a.slug) - categoryOrder.indexOf(b.slug),
+        ),
 );
-const detailSelects = computed(
-    () =>
-        [
-            {
-                key: 'source_mode',
-                label: '来源状态',
-                options: props.filterOptions.source_modes,
-            },
-            {
-                key: 'copyright_status',
-                label: '版权状态',
-                options: props.filterOptions.copyright_statuses,
-            },
-            {
-                key: 'resolution',
-                label: '清晰度',
-                options: props.filterOptions.resolutions,
-            },
-            {
-                key: 'orientation',
-                label: '横竖图',
-                options: props.filterOptions.orientations,
-            },
-            {
-                key: 'watermark_status',
-                label: '水印状态',
-                options: props.filterOptions.watermark_statuses,
-            },
-        ] as const,
+const quickGroups = computed(() =>
+    visibleGroups.value.filter((group) =>
+        ['career-stage', 'year'].includes(group.slug),
+    ),
 );
 
 const openFilters = () => {
@@ -249,19 +234,6 @@ const resetFilters = () => {
     filtersOpen.value = false;
 };
 
-const toggleId = (items: string[], id: number) => {
-    const value = String(id);
-    const index = items.indexOf(value);
-
-    if (index === -1) {
-        items.push(value);
-        return;
-    }
-
-    items.splice(index, 1);
-};
-
-const isSelected = (items: string[], id: number) => items.includes(String(id));
 const optionLabel = (options: SelectOption[], value: string) =>
     options.find((option) => option.value === value)?.label ?? value;
 const categoryLabel = (slug: string, value: string) => {
@@ -501,7 +473,7 @@ const removeChip = (chip: ActiveChip) => {
             <div class="browser-dialog-heading">
                 <div>
                     <h2 :id="panelTitleId">筛选图片</h2>
-                    <p>组合时间、赛事和图片资料，缩小查找范围。</p>
+                    <p>按生涯阶段、赛事、赛季、年份、场景和事件日期查找。</p>
                 </div>
                 <button
                     type="button"
@@ -514,9 +486,7 @@ const removeChip = (chip: ActiveChip) => {
             </div>
             <div class="browser-filter-scroll">
                 <div class="browser-advanced-fields">
-                    <label
-                        v-for="group in filterOptions.category_groups"
-                        :key="group.slug"
+                    <label v-for="group in visibleGroups" :key="group.slug"
                         ><span>{{ group.name }}</span
                         ><select
                             v-model="form.categories[group.slug]"
@@ -533,45 +503,6 @@ const removeChip = (chip: ActiveChip) => {
                         </select></label
                     >
                     <label
-                        ><span>相册</span
-                        ><select v-model="form.album_id" aria-label="相册">
-                            <option value="">全部相册</option>
-                            <option
-                                v-for="album in filterOptions.albums"
-                                :key="album.id"
-                                :value="String(album.id)"
-                            >
-                                {{ album.title }}
-                            </option>
-                        </select></label
-                    >
-                    <label v-for="field in detailSelects" :key="field.key"
-                        ><span>{{ field.label }}</span
-                        ><select
-                            v-model="form[field.key]"
-                            :aria-label="field.label"
-                        >
-                            <option
-                                v-if="
-                                    [
-                                        'copyright_status',
-                                        'watermark_status',
-                                    ].includes(field.key)
-                                "
-                                value=""
-                            >
-                                全部{{ field.label }}
-                            </option>
-                            <option
-                                v-for="option in field.options"
-                                :key="option.value"
-                                :value="option.value"
-                            >
-                                {{ option.label }}
-                            </option>
-                        </select></label
-                    >
-                    <label
                         ><span>开始日期</span
                         ><input v-model="form.date_from" type="date" /></label
                     ><label
@@ -579,51 +510,6 @@ const removeChip = (chip: ActiveChip) => {
                         ><input v-model="form.date_to" type="date"
                     /></label>
                 </div>
-                <fieldset
-                    v-if="filterOptions.people_tags.length"
-                    class="browser-filter-tags"
-                >
-                    <legend>人物同框</legend>
-                    <div>
-                        <button
-                            v-for="tag in filterOptions.people_tags"
-                            :key="tag.id"
-                            type="button"
-                            class="browser-tag-choice"
-                            :class="{
-                                'is-selected': isSelected(
-                                    form.people_tags,
-                                    tag.id,
-                                ),
-                            }"
-                            :aria-pressed="isSelected(form.people_tags, tag.id)"
-                            @click="toggleId(form.people_tags, tag.id)"
-                        >
-                            {{ tag.name }}
-                        </button>
-                    </div>
-                </fieldset>
-                <fieldset
-                    v-if="filterOptions.tags.length"
-                    class="browser-filter-tags"
-                >
-                    <legend>标签</legend>
-                    <div>
-                        <button
-                            v-for="tag in filterOptions.tags"
-                            :key="tag.id"
-                            type="button"
-                            class="browser-tag-choice"
-                            :class="{
-                                'is-selected': isSelected(form.tags, tag.id),
-                            }"
-                            :aria-pressed="isSelected(form.tags, tag.id)"
-                            @click="toggleId(form.tags, tag.id)"
-                        >
-                            {{ tag.name }}
-                        </button>
-                    </div>
-                </fieldset>
             </div>
             <div class="browser-filter-actions">
                 <button

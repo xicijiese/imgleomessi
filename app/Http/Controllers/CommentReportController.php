@@ -37,6 +37,7 @@ class CommentReportController extends Controller
         $scan = SensitiveWord::scan($data['details'] ?? null);
 
         Report::query()->create([
+            ...(\Illuminate\Support\Facades\Schema::hasColumn('reports', 'submission_channel') ? ['submission_channel' => 'web'] : []),
             'user_id' => $request->user()->id,
             'target_type' => 'comment',
             'target_id' => $target->id,

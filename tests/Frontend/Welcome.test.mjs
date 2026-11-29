@@ -34,6 +34,7 @@ new Function('require', 'module', 'exports', compiled)(
         if (name === 'gsap')
             return {
                 gsap: {
+                    set() {},
                     matchMedia: () => ({ add() {}, revert() {} }),
                     fromTo: () => ({ revert() {} }),
                 },
@@ -73,6 +74,23 @@ function node(tag, text = '') {
         props: {},
         children: [],
         parent: null,
+        offsetLeft: 0,
+        offsetWidth: 0,
+        scrollLeft: 0,
+        clientWidth: 0,
+        querySelector(selector) {
+            return this.querySelectorAll(selector)[0] ?? null;
+        },
+        querySelectorAll(selector) {
+            return all(this, (element) =>
+                String(element.props.class ?? '')
+                    .split(/\s+/)
+                    .includes(selector.slice(1)),
+            ).filter((element) => element !== this);
+        },
+        scrollTo({ left }) {
+            this.scrollLeft = left;
+        },
         addEventListener() {},
         removeEventListener() {},
     };
@@ -126,6 +144,13 @@ function all(root, predicate) {
 
 function mount(t, options = {}) {
     const previousWindow = global.window;
+    const previousDocument = global.document;
+    const previousResizeObserver = global.ResizeObserver;
+    global.document = { fonts: { ready: Promise.resolve() } };
+    global.ResizeObserver = class {
+        observe() {}
+        disconnect() {}
+    };
     let interval;
     let intervalDelay;
     let cleared = false;
@@ -220,6 +245,8 @@ function mount(t, options = {}) {
     t.after(() => {
         unmount();
         global.window = previousWindow;
+        global.document = previousDocument;
+        global.ResizeObserver = previousResizeObserver;
     });
     return {
         root,

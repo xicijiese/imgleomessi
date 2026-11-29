@@ -33,7 +33,7 @@ class ProfileUpdateTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->patch(route('profile.update'), [
+            ->patch(route('profile.update'), ['profile_version' => (int) $user->fresh()->profile_version,
                 'name' => 'Test User',
                 'email' => 'test@example.com',
                 'phone' => '13800138000',
@@ -56,7 +56,7 @@ class ProfileUpdateTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->patch(route('profile.update'), [
+            ->patch(route('profile.update'), ['profile_version' => (int) $user->fresh()->profile_version,
                 'name' => 'Test User',
                 'email' => $user->email,
             ]);

@@ -21,6 +21,7 @@ defineProps<{
         description="输入邮箱后，我们会发送密码重置链接"
     >
         <Head title="找回密码" />
+        <p class="auth-status">如果账号只有手机号，请在已绑定的微信小程序中重新验证微信后重设密码；没有可用验证方式时请联系管理员。手填手机号不能直接用于找回密码。</p>
 
         <div v-if="status" class="auth-status" role="status">
             {{ status }}

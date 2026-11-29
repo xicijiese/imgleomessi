@@ -1,0 +1,2 @@
+@import "../security/index.wxss";
+.password-row{display:flex;align-items:center;width:100%;border:1rpx solid var(--line);border-radius:20rpx;background:var(--surface);padding:0 22rpx;margin-top:26rpx;min-height:104rpx;gap:12rpx}.password-row>text{flex:none;font-size:24rpx;min-width:110rpx}.password-row>input{flex:1;min-width:0;width:0;height:102rpx;font-size:24rpx;color:var(--ink);background:transparent}.password-show{flex:none;width:70rpx;height:102rpx;line-height:102rpx;text-align:center;font-size:24rpx;color:var(--selected)}

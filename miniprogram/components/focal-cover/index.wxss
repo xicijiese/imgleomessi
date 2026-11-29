@@ -1,0 +1,2 @@
+@import "../../button-states.wxss";
+.focal-box{position:relative;width:100%;height:100%;overflow:hidden;border-radius:inherit}.focal-image{position:absolute;display:block;max-width:none}

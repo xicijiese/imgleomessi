@@ -19,18 +19,20 @@ class PublicCommentThreads
         return ($base ?? Comment::query())->with(['user.supporterProfile', 'user.contributorProfile', 'user.userBadges' => fn ($q) => $q->where('status', 'earned')->where('equipped', true)->with('badge')])->select('comments.*')->selectSub(DB::table('comment_likes')->selectRaw('count(*)')->whereColumn('comment_id', 'comments.id')->where('user_id', $request->user()?->id ?? 0), 'viewer_liked');
     }
 
-    public function page(Photo $photo, Request $request, ?Comment $root = null): array
+    public function page(Photo $photo, Request $request, ?Comment $root = null, bool $mini = false): array
     {
         $q = $this->visible($this->query($request))->where('photo_id', $photo->id);
         $root ? $q->where('parent_id', $root->id) : $q->whereNull('parent_id');
-        $root ? $q->oldest('created_at')->oldest('id') : $q->latest('created_at')->latest('id');
-        $p = $q->paginate($root ? 10 : 20, ['*'], $root ? 'reply_page' : 'comment_page');
+        $root ? $q->oldest('created_at')->oldest('id') : ($mini ? $q->orderByDesc('like_count')->latest('id') : $q->latest('created_at')->latest('id'));
+        $p = $q->paginate($root || $mini ? 10 : 20, ['*'], $root ? 'reply_page' : 'comment_page');
         $items = $p->getCollection();
         $replies = collect();
         if (! $root && $items->isNotEmpty()) {
             $items->loadCount(['replies' => fn ($q) => $q->published()->discussion()]);
-            $items->load(['replies' => fn ($q) => $this->visible($this->query($request, $q))->latest('created_at')->latest('id')->limit(3)]);
-            $replies = $items->flatMap(fn ($c) => $c->replies);
+            if (! $mini) {
+                $items->load(['replies' => fn ($q) => $this->visible($this->query($request, $q))->latest('created_at')->latest('id')->limit(3)]);
+                $replies = $items->flatMap(fn ($c) => $c->replies);
+            }
         }
         // 仅批量读取展示身份依据，不在每条评论中重复查询赞助账号。
         $users = $items->concat($replies)->pluck('user')->filter()->unique('id');

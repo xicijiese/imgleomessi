@@ -1,3 +1,310 @@
+## 2026-11-29：现有WEB通过GitHub更新并交付小程序体验版（当前执行教程）
+
+本节覆盖下方旧“20页、独立站、游客保存、开启邮件”等历史计划。生产网站和后台继续使用 https://img.leomessi.cn 与 https://img.leomessi.cn/admin；生产根目录是 `/www/wwwroot/img.leomessi.cn`，Nginx运行目录保持该目录下的 `public`。不新建网站或后台。代码经 `git@github.com:xicijiese/imgleomessi.git` 的 `main` 同步；本教程写好不代表已提交、推送、迁移或上传体验版。
+
+### 一、先明确此次更新会做什么
+
+- 同仓Laravel新增小程序API、五项Filament配置页、账号/协议/举报追踪等兼容结构；共享账号和资料，不能只上传 `miniprogram/` 或五个后台页面。
+- 小程序26页在微信开发者工具上传；服务器部署Laravel/WEB，服务器不负责运行原生WXML页面。
+- 保留生产数据库中现有图片、用户、收藏、评论及COS配置。线上 `.env`、APP_KEY、数据库凭据、媒体文件均沿用；绝不把本地SQLite/MySQL测试库或本地 `.env` 覆盖到服务器。
+- 修改共享表前安排短维护窗口。当前迁移包含 `users.email` 可空、资料版本及微信关联/令牌/协议等；必须检查生产实际待执行迁移，不能假定与本地一致。
+- 本期邮箱绑定/发信保持关闭；禁止小程序提供图片或海报保存功能。小程序改密不要求原密码，仍验证关联微信并使旧会话失效；WEB双重验证保留。
+
+### 二、本地电脑：审阅、提交并推送GitHub
+
+在PowerShell中进入项目：
+
+```powershell
+Set-Location F:\cursor\messiimage
+git branch --show-current
+git remote -v
+git status --short
+git diff --name-status
+git ls-files --others --exclude-standard
+```
+
+预期分支 `main`、仓库 `xicijiese/imgleomessi`。本次已生成明确文件清单，包含486个小程序/WEB兼容代码、迁移、测试与主文档文件；排除本机产物和独立插件改动。清单已通过git add --dry-run预检，未代用户暂存。
+
+**要执行git add，执行下面的选择性暂存命令；不要执行git add .。** 可直接复制，不需要替换路径：
+
+```powershell
+Set-Location F:\cursor\messiimage
+git add --pathspec-from-file=.scratch/artifacts/miniprogram-release-files-20261129.txt
+```
+
+命令只暂存清单中文件，不提交/推送、不暂存清单自身。插件chajian修改和ZIP、本机.scratch产物仍保留工作区，不删除。清单仅用于本次工作区，后续新增文件须重新审阅。最终检查暂存diff后再提交，不把清单范围检查当逐行代码或密钥审计结论。
+
+审阅暂存区：
+
+```powershell
+git diff --cached --check
+git diff --cached --stat
+git diff --cached --name-only
+git diff --cached
+```
+
+确认无误再提交。以下为流程示例，尚未代用户执行：
+
+```powershell
+git commit -m "完成小程序体验版后端与WEB兼容更新"
+git push origin main
+git rev-parse HEAD
+```
+
+记录最后输出的完整提交号，称为“本次发布提交号”。若push提示远程领先，先fetch并审阅差异，合并/回归后再推送，不强推覆盖远程。若没有需要提交的差异，不创建空提交凑流程。
+
+### 三、生产宝塔终端：只读检查与预先备份
+
+以下都是服务器上的Bash命令，不是在Windows PowerShell运行。先进入正确目录：
+
+```bash
+cd /www/wwwroot/img.leomessi.cn
+pwd
+git branch --show-current
+git remote -v
+git status --short
+git rev-parse HEAD
+git fetch origin
+git log --oneline HEAD..origin/main
+```
+
+检查：目录正确、生产也跟踪 `main`、origin正确、工作区干净、远端main顶端是本次发布提交号。生产有本地修改或分支不同先停止并说明差异，不执行 `reset --hard`、`clean` 或直接覆盖。
+
+用户已于2026-11-29通过宝塔站点截图确认生产网站使用PHP 8.3（PHP-83），不需要切换站点PHP。以下固定使用宝塔8.3路径；执行前检查该二进制存在，终端PHP和Composer也应使用同一版本：
+
+```bash
+PHP_BIN=/www/server/php/83/bin/php
+test -x "$PHP_BIN"
+"$PHP_BIN" -v
+composer --version
+node --version
+npm --version
+"$PHP_BIN" artisan migrate:status
+```
+
+PHP依赖按 `composer.lock`，PHP至少8.2；WEB当前Vite7需要匹配的Node版本，建议沿用受支持的Node22（至少22.12）或Node20至少20.19。检查宝塔站点PHP有项目需要的扩展，尤其PDO MySQL、GD/FreeType、mbstring、fileinfo、intl；最终用composer平台检查确认。不要在服务器运行开发测试套件。
+
+创建私有备份目录并保存当前代码版本/配置/WEB构建；以下命令仅创建备份，不会覆盖站点：
+
+```bash
+DEPLOY_STAMP=$(date +%Y%m%d-%H%M%S)
+DEPLOY_BACKUP=/www/backup/img-leomessi-releases/$DEPLOY_STAMP
+install -d -m 700 "$DEPLOY_BACKUP"
+git rev-parse HEAD > "$DEPLOY_BACKUP/previous-commit.txt"
+cp -p .env "$DEPLOY_BACKUP/production.env"
+chmod 600 "$DEPLOY_BACKUP/production.env"
+tar --exclude=./.git --exclude=./.scratch --exclude=./vendor --exclude=./node_modules --exclude=./storage --exclude=./.env -czf "$DEPLOY_BACKUP/site-code-and-build.tar.gz" .
+```
+
+用有权限的部署账号执行。备份目录不能放在网站 `public` 中；确认备份文件实际存在。此代码备份不包含数据库、storage媒体或COS对象；它们保持原有位置，不因本次更新清理或替换。
+
+### 四、维护窗口：停止写入、备份数据库、拉取代码
+
+1. 先通知短维护窗口；在当前旧代码仍可运行时执行：
+
+```bash
+"$PHP_BIN" artisan down --retry=60
+```
+
+2. 在宝塔Supervisor中等待本站正在处理的任务结束，再停止**本站**队列Worker；不停止其它网站进程。确认没有其它会写此库的任务仍在跑。
+3. 在宝塔“数据库”对该站实际使用的MySQL库创建一次本次更新前备份，确认备份完成、文件存在且可取回。记录备份位置，不把密码或备份内容发聊天。不要恢复本地测试备份到生产。
+4. 拉取已审阅的发布提交：
+
+```bash
+git pull --ff-only origin main
+git rev-parse HEAD
+```
+
+核对输出等于“本次发布提交号”。不同就停止，不在版本不明时迁移。`--ff-only`失败时先解决版本差异，不强制拉取或覆盖。
+
+维护窗口内逐步执行，每一步失败先停止后续命令，不要把整份教程一次粘贴执行。
+
+### 五、服务器配置：保留原配置，只补小程序项
+
+在宝塔文件编辑器打开生产根目录 `.env`，只补或核对以下项；不要复制本机整个文件。真实AppSecret和COS密钥由站长在服务器填写，不写入GitHub或聊天。
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://img.leomessi.cn
+
+WECHAT_MINI_APP_ID=wxdfd75fd9e4c18439
+WECHAT_MINI_APP_SECRET=在服务器填写已有AppSecret
+WECHAT_MINI_AUTH_ENABLED=false
+WECHAT_MINI_EMAIL_BINDING_ENABLED=false
+WECHAT_MINI_SHARE_ENVIRONMENT=trial
+
+WECHAT_MINI_AVATAR_SAFETY_ENABLED=true
+WECHAT_MINI_AVATAR_SECRET_ID=在服务器填写专用子用户SecretId
+WECHAT_MINI_AVATAR_SECRET_KEY=在服务器填写专用子用户SecretKey
+WECHAT_MINI_AVATAR_BUCKET=填写实际审核存储桶全名
+WECHAT_MINI_AVATAR_REGION=填写实际地域代码
+```
+
+上面中文值是说明，必须替换，不能照抄为配置值。不重置已有密钥，不改原数据库/COS/支付/邮件配置。原APP_KEY必须保持；重生成会导致已有加密配置、双重验证等无法正常解密。
+
+此时AUTH先保持false，待迁移、WEB回归及正式协议配置完成后再打开；邮箱独立开关始终false，不因WEB有mailer自动开启。
+
+`APP_ENV`保持production，**不要为了体验版改成local或trial**；微信码目标由独立的 `WECHAT_MINI_SHARE_ENVIRONMENT=trial` 控制。正式发布时再单独改为release，刷新缓存并重启Worker后重新生成对应环境分享码。
+
+海报需要PHP GD/FreeType及中文字体，不能依赖Windows的 `C:/Windows/Fonts/msyh.ttc`。先在服务器确认存在Linux字体，例如：
+
+```bash
+test -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+"$PHP_BIN" -r 'echo "GD=".(extension_loaded("gd") ? "yes" : "no").PHP_EOL; echo "FreeType=".(function_exists("imagettftext") ? "yes" : "no").PHP_EOL;'
+```
+
+字体不存在时先安装/选择服务器实际可用的中文字体，再在.env填写 `SHARE_POSTER_FONT=/实际字体绝对路径`。安装命令应按服务器操作系统选择，不在未确认系统时盲目执行。海报检查失败不能用普通二维码或固定图片假报成功。
+
+### 六、安装锁定依赖、审阅迁移、构建WEB
+
+保留原生产队列连接和缓存连接，不为迁就本机测试改成sync或SQLite。composer命令须使用与站点一致的PHP；如果系统composer由另一PHP启动，先修正终端PATH或使用宝塔对应PHP的composer执行方式。
+
+```bash
+composer install --no-dev --prefer-dist --optimize-autoloader
+composer check-platform-reqs --no-dev
+"$PHP_BIN" artisan optimize:clear
+"$PHP_BIN" artisan migrate:status
+"$PHP_BIN" artisan migrate --pretend --force
+```
+
+停在此处阅读待执行迁移及SQL。重点应包含且仅执行线上尚未执行的结构更新；本次小程序相关文件包括：
+
+- `2026_11_17_000001_create_mini_config_versions.php`
+- `2026_11_19_000001_create_mini_accounts.php`
+- `2026_11_19_000002_add_mini_agreement_draft_metadata.php`
+- `2026_11_19_000003_add_channel_to_user_login_histories.php`
+- `2026_11_20_000001_add_mini_report_tracking.php`
+
+它们依赖原WEB已有迁移，包括账号会话版本等。`migrate`会执行**全部待执行迁移**，不只上面四个；出现其它未审阅迁移必须先核对其目的。`--pretend`只是展示计划SQL，不等于已完成真实MySQL演练或备份。不要修改旧迁移文件假装生产已经执行。
+
+确认数据库备份和待执行范围后，才执行：
+
+```bash
+"$PHP_BIN" artisan migrate --force
+"$PHP_BIN" artisan migrate:status
+npm ci
+npm run build
+"$PHP_BIN" artisan config:cache
+"$PHP_BIN" artisan view:cache
+```
+
+禁止 `migrate:fresh`、`db:wipe`、`db:seed`、`composer setup`、`php artisan key:generate`；它们不是本次增量更新步骤。禁止手工把历史手机号全部设为已验证。禁止删库重装。
+
+检查WEB构建存在、无开发热更新标记：
+
+```bash
+test -f public/build/manifest.json
+if [ -f public/hot ]; then echo '发现public/hot，先确认生产没有使用开发服务器，停止后续操作'; fi
+ls -ld storage bootstrap/cache public/storage
+```
+
+若发现public/hot，先定位并移除这个生产环境不应存在的开发标记（确认实际文件后操作），不要忽略提示继续。保留现有 `public/storage` 链接；如果不存在，核对媒体磁盘后再运行 `artisan storage:link`，不要覆盖真实媒体目录。确保站点PHP运行用户对storage和bootstrap/cache可写，按现有用户设置权限，不用chmod777或递归改整个项目所有权。
+
+### 七、恢复队列和WEB，先验证旧网站
+
+在宝塔Supervisor恢复本站原Worker。需处理default队列（海报）及原有image-variants等队列，不能只启动定时调度或重复启动第二套同用途Worker。例如现有连接由.env决定时，Worker命令形态为：
+
+```bash
+/www/server/php/83/bin/php /www/wwwroot/img.leomessi.cn/artisan queue:work --queue=image-variants,default --sleep=1 --tries=3 --timeout=120
+```
+
+这只是与本项目匹配的示例，实际沿用现有Supervisor管理配置并核对队列，不用把命令再手工启动一次。配置自动重启、实际运行目录及站点用户；确认default Worker心跳正常，海报才可排队。以后代码或.env变更后，使用 `artisan queue:restart` 并确认Supervisor真的拉起了新Worker，不能只看到命令成功就认为已更新。
+
+如果宝塔PHP-FPM开启了不自动校验文件时间的OPcache，按本站实际PHP版本重载对应PHP-FPM，避免旧代码驻留。不要重启所有网站服务。
+
+```bash
+"$PHP_BIN" artisan up
+```
+
+先验证原有功能：网站首页、图片/相册、原手机号/邮箱密码登录、WEB双重验证、后台/admin和原互动数据。原APP_KEY、数据库连接与COS读图不变，用户图片总量不能因部署变成本机测试数量。WEB有问题先修复，不先开放小程序新账号写入。
+
+### 八、在现有/admin配置小程序，不导入本机运营假数据
+
+登录 https://img.leomessi.cn/admin，在“小程序管理”中按顺序配置并使用页面的“检查并发布”，仅保存草稿不会对外生效：
+
+1. **基础与运行**：核对公开主体/邮箱/微信/关于本站；核对协议和隐私真实版本并成对发布，不能把合成测试协议发布到生产；维护开关保持预期状态。主体与联系沿用确认资料，但管理员仍需核对最终发布内容。
+2. **首页配置**：选择生产图库或上传运营图，配置轮播、四导航、公告、专题、最新照片Tab及数量。本站新增公告同样在现有后台管理；不复制“本地开发验证”等测试公告。
+3. **列表配置**：核对图库/相册/专题等加载数量及排序，与已确认前台一致。
+4. **分类与推荐**：从生产实际主分类选择，不用本机测试ID或不存在的相册/专题。
+5. **外观与分享**：Bright Amber明暗、默认及内容专属分享素材，选择生产公开可用展示图；不公开原图。
+
+以上发布是现有后台配置发布，不等于微信公众平台正式发布。仍不增加图片下载/保存，不开启邮件或支付。
+
+### 九、检查公开接口，再启用小程序登录
+
+在服务器或本机终端只读检查（应返回200和JSON，而不是HTML/404/维护503）：
+
+```bash
+curl -i -H 'Accept: application/json' https://img.leomessi.cn/api/mini/v1/runtime
+curl -i -H 'Accept: application/json' https://img.leomessi.cn/api/mini/v1/appearance
+curl -i -H 'Accept: application/json' https://img.leomessi.cn/api/mini/v1/home
+```
+
+随后核对图库、相册和专题读取、实际图片域名及头像审核配置。未登录请求 `/api/mini/v1/auth/me` 应401，不应返回别人资料；不能把关闭认证开关时的503误判为接口已经可登录。
+
+WEB回归、协议发布、配置及账号结构就绪后，在生产.env把 `WECHAT_MINI_AUTH_ENABLED=true`，邮箱开关仍false，然后：
+
+```bash
+"$PHP_BIN" artisan config:cache
+"$PHP_BIN" artisan queue:restart
+```
+
+确认Worker重启后仍有心跳。此时微信验证才使用服务器上的AppSecret，COS审核也读取服务器配置；本机已经填写不代表服务器自动拥有这些值。
+
+### 十、微信公众平台与开发工具：上传并设体验版
+
+1. 微信公众平台中确认当前AppID为 `wxdfd75fd9e4c18439`、上传者具开发权限，体验人员名单按实际测试成员配置。不要在聊天发送AppSecret或上传密钥。
+2. 在“开发管理/开发设置”的服务器域名中，按实际请求配置合法域名：Laravel请求与头像上传/受控媒体使用 `https://img.leomessi.cn`；若实际图片请求/下载经过其它COS/CDN域名，将对应真实域名配置到其适用项。不要猜桶域名，也不要将服务器调用的微信API域名填成小程序客户端接口。
+3. 核对微信平台隐私保护指引与实际功能、数据收集及第三方一致，不填写未使用的能力。平台具体字段名称以当前控制台为准。
+4. 微信开发者工具打开 `F:\cursor\messiimage\miniprogram`，确认最新代码、AppID正确，编译和代码质量检查通过，查看官方主包/总包大小。当前源码清单不是官方包体指标。
+5. 通过工具右上角“上传”上传代码，填写可追踪版本号（如首次体验 `0.1.0`）和本次提交号。使用可视上传即可，不需要为教程擅自开启CLI服务端口。
+6. 到微信公众平台“版本管理”，找到刚上传的开发版本并设为体验版，生成体验入口。此阶段**不点击提交审核或正式发布**。
+7. 用体验版确认实际请求的是 `https://img.leomessi.cn`，不再出现127.0.0.1或192.168.110.*；不沿用本地调试豁免作为体验验收结论。服务器海报环境为trial，新的海报码应落入体验版；不能拿以前develop环境分享码判断结果。
+
+当前客户端trial/release已经固定使用该生产域名，无需为了体验版改成本机IP。上传小程序不等于部署Laravel，两个步骤缺一不可。
+
+### 十一、体验版之后一次集中验收什么
+
+本地已通过的头像、表情、按钮、资料、手机号、改密及同库同步等结果保留，不重新逐页无目的重测。体验版新增环境边界需要集中确认：
+
+- 新环境首次微信登录、生产数据读取、图片/COS和真实头像审核配置。
+- 另一微信/另一设备打开四类好友分享、扫新生成的体验版海报码，失效/下架/私密目标访问限制。
+- 非本人有效停留与推广去重、统计及对应勋章；不能把分享动作本身计为有效人数。
+- Android兼容、移动网络性能及关闭调试豁免后的HTTPS/合法域名。
+- 原WEB账号、资料同步和双重验证不被新部署破坏。测试使用指定可恢复身份，不批量改真实用户状态或刷推广人数。
+
+体验版验证完成后才安排最终包体、主体/备案/隐私/审核材料核对，以及提交审核和正式发布；这些步骤另行确认。切正式时服务器分享环境从trial改release，并重新生成对应版本分享码。
+
+### 十二、任何一步失败时怎么处理
+
+| 现象 | 先检查及处理 |
+|---|---|
+| git拉取失败/本地有改动 | 停止，不force/reset/clean；核对生产差异和目标提交 |
+| composer或npm失败 | 保持维护，先解决PHP/扩展/Node/锁文件问题；不改用update绕过锁文件 |
+| 迁移失败 | 停止后续发布，记录具体迁移和数据库当前状态；MySQL DDL可能已部分提交，不能假定自动回滚，不直接重跑或删表 |
+| 首页mini接口404 | 核对是否拉到目标提交、bootstrap路由注册及旧缓存；不要只上传miniprogram文件夹 |
+| 登录503 | 核对AUTH开关、账号/协议迁移及真实协议发布，先保留明确失败，不绕过身份检查 |
+| 图片/头像审核失败 | 核对服务器真实存储配置、授权及域名；不关闭审核假报保存成功 |
+| 海报长时间pending/503 | 检查default Worker、共享缓存心跳、GD/中文字体、AppID及trial环境微信码结果；不能只看本机Worker |
+| WEB或后台报错 | 暂停新小程序账号入口，保留数据，定位兼容问题；不靠恢复本地数据库修复 |
+
+**回退原则：** 优先关闭小程序新增登录入口/使用后台小程序维护并前滚兼容修复。已执行账号迁移并产生微信账号后，不能直接回退不支持可空邮箱的新旧账号代码；不要执行 `migrate:rollback` 删除关联、令牌或协议表。数据库恢复会丢失备份之后的新增写入，必须先停止写入、核对差异并单独决定，不提供无条件一键恢复。原提交号、代码/构建/.env和数据库备份用于有针对性的恢复，不等于可随意整站覆盖。
+
+### 十三、更新完成记录
+
+记录：本次Git提交号、生产旧提交号、数据库备份位置、实际执行迁移、上线时间、PHP/Node版本、队列状态、三个公开接口HTTP结果、WEB回归、微信上传版本及体验版结果。不记录真实密码、AppSecret、COS密钥或个人令牌。对应状态写回 `docs/project/miniprogram-development-progress.md`，本教程仅为操作说明，不将未执行步骤标为完成。
+
+---
+
+## 2026-11-29部署目标已由用户明确
+
+直接使用现有img.leomessi.cn及/admin，沿用共享Laravel/Filament，不新建独立站或后台。覆盖下方独立测试后端选择建议；先核线上版本和待迁移差异，准备备份/兼容更新/回退，再执行。五项“小程序管理”入口及依赖范围见小程序追踪表V4.41/1.253，未操作线上。
+
+## 2026-11-29小程序体验版准备现状（覆盖下方旧计划）
+
+当前为26页原生小程序及5后台配置页，邮件仅预留、禁止图片/海报保存，WEB双重验证保留。当前本地用户真机批次已完成；体验版固定请求img.leomessi.cn，运行/首页/外观mini接口公开GET均404，尚不可交付可用体验版。下一步先明确独立HTTPS测试后端或现有WEB兼容部署范围，再准备环境及上传，不将本机成功当线上接口就绪。旧“尚未注册、20页、游客保存”等历史计划已失效，不能作为本次部署指令。无生产变更，详见小程序追踪表V4.40/1.252。
+
 # 运维与部署文档：Ubuntu 24.04 + 宝塔（历史文件名保留）
 
 ## 相似图模块增量发布准备（2026-10-19，尚未执行）

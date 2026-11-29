@@ -50,9 +50,10 @@ const switchTab = async (value: 'guardian' | 'contributor', focus = false) => {
         root.value
             ?.querySelector<HTMLButtonElement>('#wall-tab-' + value)
             ?.focus();
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    const panel = root.value?.querySelector('.people-panel');
+    if (panel && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         tween = gsap.fromTo(
-            root.value?.querySelector('.people-panel'),
+            panel,
             { opacity: 0, y: 8 },
             {
                 opacity: 1,
@@ -232,6 +233,7 @@ onUnmounted(() => {
                     <p>名单会在成员同意公开后更新。</p>
                 </div>
                 <ArchivePagination
+                    label="支持者分页"
                     v-if="
                         tab === 'guardian' &&
                         supportersPage.supporters.meta.last_page > 1

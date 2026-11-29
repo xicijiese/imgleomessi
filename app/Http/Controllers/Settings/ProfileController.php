@@ -35,24 +35,25 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request, UserAvatarService $avatars): RedirectResponse
     {
-        $user = $request->user();
         $validated = $request->validated();
         $avatar = $validated['avatar'] ?? null;
         $removeAvatar = (bool) ($validated['remove_avatar'] ?? false);
-        unset($validated['avatar'], $validated['remove_avatar']);
-
-        $user->fill($validated);
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        if ($avatar instanceof UploadedFile) {
-            $avatars->replace($user, $avatar);
-        } elseif ($removeAvatar) {
-            $avatars->remove($user);
+        $version = isset($validated['profile_version']) ? (int) $validated['profile_version'] : null;
+        unset($validated['avatar'], $validated['remove_avatar'], $validated['profile_version']);
+        try {
+            app(\App\Services\UserProfileUpdates::class)->update($request->user(), $version, function ($user) use ($validated, $avatar, $removeAvatar, $avatars): void {
+                $user->fill($validated);
+                if ($user->isDirty('email')) $user->email_verified_at = null;
+                if ($user->isDirty('phone') && array_key_exists('phone_verified_at', $user->getAttributes())) {
+                    $user->forceFill(['phone_verified_at' => null, 'phone_verification_source' => null]);
+                }
+                $user->save();
+                if ($avatar instanceof UploadedFile) $avatars->replace($user, $avatar);
+                elseif ($removeAvatar) $avatars->remove($user);
+            });
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            if ($e->getStatusCode() !== 409 || $request->expectsJson()) throw $e;
+            throw \Illuminate\Validation\ValidationException::withMessages(['profile_version' => $e->getMessage()]);
         }
 
         return to_route('profile.edit');

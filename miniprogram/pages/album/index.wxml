@@ -1,0 +1,14 @@
+<view class="screen theme-{{theme}}">
+  <view class="navigation" style="padding-top:{{top}}px"><view class="detail-navigation" style="height:{{navHeight}}px;padding-right:{{capsuleWidth}}px"><button hover-class="none" hover-stop-propagation="true" class="native-button detail-back" bindtap="back">‹ 返回</button></view></view>
+  <view class="detail-content">
+    <view wx:if="{{loading}}" class="feedback"><view class="detail-skeleton"/><text>正在加载相册…</text></view>
+    <view wx:elif="{{unavailable}}" class="feedback"><text>相册暂不可查看</text><text>内容可能已隐藏、下架或暂无公开图片。</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="back">返回相册列表</button></view>
+    <view wx:elif="{{error}}" class="feedback"><text>{{error}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="retry">重新加载</button></view>
+    <block wx:elif="{{response}}">
+      <view class="album-header"><button hover-class="none" class="native-button content-share" open-type="share">分享</button><text class="album-heading">{{response.album.title}}</text><text class="album-quantity">{{response.album.count}} 张公开影像</text></view>
+      <view wx:if="{{!items.length}}" class="feedback"><text>暂无可展示图片</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="retry">刷新相册</button></view>
+      <view wx:else class="album-photos"><button hover-class="none" hover-stop-propagation="true" wx:for="{{items}}" wx:key="id" class="native-button album-thumbnail" data-id="{{item.id}}" bindtap="openPhoto" aria-label="{{item.title}}"><image wx:if="{{item.image_url}}" src="{{item.image_url}}" mode="aspectFill" lazy-load data-index="{{index}}" data-src="{{item.image_url}}" data-fallback="{{item.fallback_url}}" binderror="imageError"/><view wx:else class="thumbnail-placeholder">展示图待补充</view></button></view>
+      <view wx:if="{{moreBusy}}" class="end">正在加载更多…</view><view wx:elif="{{moreError}}" class="feedback"><text>{{moreError}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="retryMore">{{reloadRequired ? '重新加载列表' : '重试加载'}}</button></view><view wx:elif="{{items.length}}" class="end"><text>已展示 {{items.length}} / {{response.album.count}} 张</text><button hover-class="none" hover-stop-propagation="true" wx:if="{{response.photos.has_more}}" class="native-button more-button" bindtap="retryMore">加载更多</button><text wx:else>已显示全部公开图片</text></view>
+    </block>
+  </view>
+</view>

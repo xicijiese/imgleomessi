@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AdminUserManagementService
@@ -18,6 +16,42 @@ class AdminUserManagementService
     ];
 
     public function __construct(private readonly AdminAuditService $audit) {}
+
+    public function updateProfile(User $target, User $operator, array $data, ?int $version): User
+    {
+        if (! $operator->fresh()?->isAdministrator()) {
+            throw new AuthorizationException('只有有效管理员可以管理用户。');
+        }
+
+        try {
+            return app(UserProfileUpdates::class)->update($target, $version, function (User $user) use ($operator, $data): void {
+                $before = $this->audit->userState($user);
+                $oldAvatar = $user->avatar_url;
+                $user->fill(\Illuminate\Support\Arr::only($data, ['name', 'email', 'phone', 'avatar_url', 'banned_until', 'ban_reason', 'moderation_note']));
+                if ($user->isDirty('email')) {
+                    $user->email_verified_at = null;
+                }
+                if ($user->isDirty('phone')) {
+                    foreach (['phone_verified_at', 'phone_verification_source'] as $column) {
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('users', $column)) {
+                            $user->setAttribute($column, null);
+                        }
+                    }
+                }
+                if ($oldAvatar && $user->isDirty('avatar_url')) {
+                    \Illuminate\Support\Facades\DB::afterCommit(fn () => rescue(fn () => app(PhotoStorage::class)->diskForKey($oldAvatar)->delete($oldAvatar)));
+                }
+                $this->audit->record($operator, 'user.profile_updated', $user, $before, $this->audit->userState($user));
+            });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $error) {
+            throw ValidationException::withMessages(['email' => '邮箱或手机号已被使用，请重新核对。', 'phone' => '邮箱或手机号已被使用，请重新核对。']);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $error) {
+            if ($error->getStatusCode() !== 409) {
+                throw $error;
+            }
+            throw ValidationException::withMessages(['profile_version' => '资料已在另一端更新，请关闭后重新打开编辑窗口，当前修改未保存。']);
+        }
+    }
 
     public function changeRole(User $target, User $operator, string $role): bool
     {
@@ -67,6 +101,7 @@ class AdminUserManagementService
         $updated = $target->ban($reason, $note, $until);
 
         if ($updated) {
+            $this->invalidateSessions($target);
             $this->audit->record($operator, 'user.banned', $target, $before, $this->audit->userState($target));
         }
 
@@ -89,10 +124,12 @@ class AdminUserManagementService
     public function resetPassword(User $target, User $operator, string $password): void
     {
         $this->guard($target, $operator);
+        \Illuminate\Support\Facades\Validator::make(['password' => $password], [
+            'password' => ['required', 'string', \Illuminate\Validation\Rules\Password::default(), new \App\Rules\PasswordByteLimit],
+        ])->validate();
         $before = $this->audit->userState($target);
 
-        $target->forceFill(['password' => $password])->save();
-        $this->invalidateSessions($target);
+        app(AccountCredentials::class)->change($target, $password);
 
         $this->audit->record($operator, 'user.password_reset_by_admin', $target, $before, [
             'session_version' => $target->fresh()?->session_version,
@@ -112,15 +149,7 @@ class AdminUserManagementService
 
     private function invalidateSessions(User $target): void
     {
-        $target->increment('session_version');
-
-        try {
-            DB::table(config('session.table', 'sessions'))
-                ->where('user_id', $target->getKey())
-                ->delete();
-        } catch (QueryException) {
-            // Redis 等非数据库会话驱动不依赖该表，session_version 仍会使旧会话失效。
-        }
+        app(AccountCredentials::class)->revoke($target);
     }
 
     public function setStatus(User $target, User $operator, string $status, string $action): bool
@@ -130,12 +159,14 @@ class AdminUserManagementService
         }
 
         $before = $this->audit->userState($target);
+        $oldStatus = $target->status;
         $updated = $target->forceFill([
             'status' => $status,
             'banned_until' => $status === 'active' ? null : $target->banned_until,
         ])->save();
 
         if ($updated) {
+            if ($status !== 'active' && $oldStatus !== $status) $this->invalidateSessions($target);
             $this->audit->record($operator, $action, $target, $before, $this->audit->userState($target));
         }
 
@@ -144,7 +175,7 @@ class AdminUserManagementService
 
     private function guard(User $target, User $operator): void
     {
-        if (! $operator->isAdministrator()) {
+        if (! $operator->fresh()?->isAdministrator()) {
             throw new AuthorizationException('只有有效管理员可以管理用户。');
         }
 

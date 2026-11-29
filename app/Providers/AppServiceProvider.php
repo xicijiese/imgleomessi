@@ -35,13 +35,21 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $now = now();
+            if (request()->hasSession()) {
+                request()->session()->put(['user_session_user_id' => (int) $user->getKey(),
+                    'user_session_version' => max(1, (int) $user->session_version)]);
+            }
             $user->forceFill(['last_login_at' => $now])->saveQuietly();
-            UserLoginHistory::query()->create([
+            $history = [
                 'user_id' => $user->getKey(),
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),
                 'logged_in_at' => $now,
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('user_login_histories', 'channel')) {
+                $history['channel'] = request()->is('admin', 'admin/*') ? 'web_admin' : 'web';
+            }
+            UserLoginHistory::query()->create($history);
         });
 
         Gate::before(function (?User $user, string $ability, array $arguments): ?bool {

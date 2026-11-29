@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -13,7 +14,7 @@ class UserAvatarService
 
     public function replace(User $user, UploadedFile $file): string
     {
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension());
+        $extension = strtolower($file->extension());
         $path = 'avatars/'.$user->getKey().'/'.Str::uuid().'.'.$extension;
         $disk = $this->storage->diskForKey();
         $stored = $disk->putFileAs(dirname($path), $file, basename($path), ['visibility' => 'public']);
@@ -23,10 +24,16 @@ class UserAvatarService
         }
 
         $oldPath = $user->avatar_url;
-        $user->forceFill(['avatar_url' => $stored])->save();
+        try {
+            $user->forceFill(['avatar_url' => $stored])->save();
+        } catch (\Throwable $error) {
+            rescue(fn () => $disk->delete($stored));
+            throw $error;
+        }
 
         if (filled($oldPath) && $oldPath !== $stored) {
-            $this->storage->diskForKey($oldPath)->delete($oldPath);
+            // 资料事务成功后再清理旧文件，失败回滚时旧头像仍然可用。
+            DB::afterCommit(fn () => rescue(fn () => $this->storage->diskForKey($oldPath)->delete($oldPath)));
         }
 
         return $stored;
@@ -36,11 +43,10 @@ class UserAvatarService
     {
         $path = $user->avatar_url;
 
-        if (filled($path)) {
-            $this->storage->diskForKey($path)->delete($path);
-        }
-
         $user->forceFill(['avatar_url' => null])->save();
+        if (filled($path)) {
+            DB::afterCommit(fn () => rescue(fn () => $this->storage->diskForKey($path)->delete($path)));
+        }
     }
 
     public function url(?string $path): ?string

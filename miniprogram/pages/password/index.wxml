@@ -1,0 +1,19 @@
+<view class="screen theme-{{theme}}">
+  <view class="navigation" style="padding-top:{{top}}px;"><view class="detail-navigation" style="height:{{navHeight}}px;padding-right:{{capsuleWidth}}px;"><button hover-class="none" hover-stop-propagation="true" class="native-button detail-back" bindtap="back">‹ 返回</button></view></view>
+  <view class="account-content">
+    <view wx:if="{{completed}}" class="account-result"><text class="account-title">密码已更新</text><text>WEB与小程序所有设备均已退出，包括当前设备。请使用新密码或微信重新登录。</text><text>WEB双重验证保持原有设置。</text><button hover-class="none" hover-stop-propagation="true" class="native-button auth-primary" bindtap="login">重新登录</button></view>
+    <block wx:else><text class="account-title">设置或修改密码</text><text class="account-description">验证当前已关联的微信后即可设置新密码，无需输入原密码。保存后，两端所有设备旧登录都会失效，包括当前设备。</text>
+      <text wx:if="{{loading}}" class="account-note">正在核对账号状态…</text>
+      <block wx:elif="{{ready}}">
+        <view class="password-row"><text>新密码</text><input value="{{password}}" data-field="password" bindinput="input" password="{{!showPassword}}" maxlength="128" placeholder="至少8个字符" disabled="{{busy}}"/><cover-view class="password-show" data-field="showPassword" catchtap="toggle" aria-role="button">{{showPassword ? '隐藏' : '显示'}}</cover-view></view>
+        <text class="account-note">至少8个字符，最多72字节；中文通常占3字节，不会截断密码。</text>
+        <view class="password-row"><text>确认新密码</text><input value="{{confirmation}}" data-field="confirmation" bindinput="input" password="{{!showConfirmation}}" maxlength="128" placeholder="再次输入新密码" disabled="{{busy}}"/><cover-view class="password-show" data-field="showConfirmation" catchtap="toggle" aria-role="button">{{showConfirmation ? '隐藏' : '显示'}}</cover-view></view>
+        <button hover-class="none" hover-stop-propagation="true" class="native-button account-verify" bindtap="{{(busy) ? 'ignoreTap' : 'verify'}}" aria-disabled="{{busy}}">{{verified ? '当前微信身份已重新验证' : '重新验证当前微信身份'}}</button>
+        <checkbox-group bindchange="confirm"><label class="account-check"><checkbox value="confirm" checked="{{confirmed}}" disabled="{{busy}}" color="#997800"/><text>我知道两端共用新密码，原密码失效，所有设备都将退出。</text></label></checkbox-group>
+        <text wx:if="{{error}}" class="auth-error">{{error}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button auth-primary" bindtap="{{(busy) ? 'ignoreTap' : 'submit'}}" aria-disabled="{{busy}}">{{busy ? '处理中…' : '保存新密码'}}</button>
+        <text class="account-note">未验证的手填手机号不能用于验证身份或找回密码。</text>
+      </block>
+      <view wx:else class="auth-error"><text>{{error || '账号信息未能加载，请重试。'}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="load">重新加载</button><button hover-class="none" hover-stop-propagation="true" class="native-button account-row" bindtap="login">重新登录</button></view>
+    </block>
+  </view>
+</view>

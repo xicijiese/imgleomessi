@@ -1,0 +1,4 @@
+/* 原生禁用态保持原布局与主题色；按压反馈仅作用当前按钮。 */
+button[disabled],.native-button[disabled]{background-color:transparent;color:inherit;opacity:1}
+button.primary[disabled],button.auth-primary[disabled],button.send[disabled],.native-button.primary[disabled],.native-button.auth-primary[disabled]{background-color:#ffd333;color:#241c00}
+.tap-feedback{opacity:.72}

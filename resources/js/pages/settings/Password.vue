@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
             <div class="password-heading browser-heading">
                 <div>
                     <h1>修改密码</h1>
-                    <p>建议使用足够长且不重复的密码保护账号。</p>
+                    <p>网站与小程序共用密码。修改后所有设备将退出，包括当前设备，请使用新密码或微信重新登录。</p>
                 </div>
             </div>
 

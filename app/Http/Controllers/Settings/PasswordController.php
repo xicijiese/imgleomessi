@@ -31,13 +31,14 @@ class PasswordController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', 'string', Password::defaults(), new \App\Rules\PasswordByteLimit, 'confirmed'],
         ]);
 
-        $request->user()->update([
-            'password' => $validated['password'],
-        ]);
+        app(\App\Services\AccountCredentials::class)->change($request->user(), $validated['password']);
+        \Illuminate\Support\Facades\Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-        return back();
+        return redirect()->route('login')->with('status', '密码已更新，所有设备已退出，请使用新密码重新登录。');
     }
 }

@@ -107,7 +107,7 @@ class PublicAlbumDetail
         ];
     }
 
-    private function publishedAlbum(string $slug): Album
+    public function publishedAlbum(string $slug): Album
     {
         $album = Album::query()
             ->published()
@@ -152,7 +152,7 @@ class PublicAlbumDetail
             ->whereNotIn('photos.copyright_status', ['restricted', 'remove_requested']);
     }
 
-    private function applySort($query, string $sort): void
+    public function applySort($query, string $sort): void
     {
         match ($sort) {
             'event_asc' => $query->orderBy('photos.event_date')->orderBy('photos.published_at')->orderBy('photos.id'),

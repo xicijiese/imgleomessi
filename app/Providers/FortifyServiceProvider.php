@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -40,6 +42,22 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+        // 保留email提交字段及Fortify完整流水线，只扩展该字段的账号查找方式。
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $identifier = trim((string) $request->input('email'));
+            $query = User::query();
+            if (str_contains($identifier, '@')) {
+                $query->whereRaw('LOWER(email) = ?', [mb_strtolower($identifier)]);
+            } elseif (preg_match('/^1[3-9]\d{9}$/', $identifier)) {
+                $query->where('phone', $identifier);
+            } else {
+                return null;
+            }
+            $user = $query->first();
+
+            return $user && $user->status === 'active' && ! $user->isBanned()
+                && Hash::check($request->input('password'), $user->password) ? $user : null;
+        });
     }
 
     /**
@@ -66,7 +84,7 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/Register'));
+        Fortify::registerView(fn () => Inertia::render('auth/Register', ['canRegisterWithPhoneOnly' => CreateNewUser::allowsPhoneOnly()]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/TwoFactorChallenge'));
 
@@ -83,7 +101,7 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(Str::lower(trim((string) $request->input(Fortify::username()))).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

@@ -42,9 +42,11 @@ class PasswordUpdateTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('user-password.edit'));
+            ->assertRedirect(route('login'));
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->assertGuest();
+        $this->assertSame(2, $user->session_version);
     }
 
     public function test_correct_password_must_be_provided_to_update_password()

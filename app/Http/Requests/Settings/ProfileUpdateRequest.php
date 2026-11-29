@@ -16,9 +16,11 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'profile_version' => app(\App\Services\UserProfileUpdates::class)->versionRules(),
             'name' => ['required', 'string', 'max:255'],
             'email' => [
-                'required',
+                Rule::requiredIf(fn (): bool => filled($this->user()->email)),
+                'nullable',
                 'string',
                 'lowercase',
                 'email',
@@ -26,6 +28,7 @@ class ProfileUpdateRequest extends FormRequest
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
             'phone' => [
+                Rule::requiredIf(fn (): bool => blank($this->user()->email) && blank($this->input('email'))),
                 'nullable',
                 'string',
                 'regex:/^1[3-9]\d{9}$/',

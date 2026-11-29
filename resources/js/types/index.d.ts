@@ -30,7 +30,7 @@ export type AppPageProps<
 export interface User {
     id: number;
     name: string;
-    email: string;
+    email: string | null;
     phone?: string | null;
     avatar?: string;
     email_verified_at: string | null;

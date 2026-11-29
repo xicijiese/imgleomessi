@@ -77,9 +77,13 @@ const switchTab = async (tab: 'guardian' | 'contributor', focus = false) => {
         root.value
             ?.querySelector<HTMLButtonElement>('#support-tab-' + tab)
             ?.focus();
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const panel = root.value?.querySelector('#support-panel-' + tab);
+    if (
+        panel &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
         panelTween = gsap.fromTo(
-            root.value?.querySelector('#support-panel-' + tab),
+            panel,
             { opacity: 0, y: 8 },
             {
                 opacity: 1,

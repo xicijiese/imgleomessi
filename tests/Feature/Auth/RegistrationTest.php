@@ -31,7 +31,7 @@ class RegistrationTest extends TestCase
         $response->assertRedirect(route('me.show', absolute: false));
     }
 
-    public function test_phone_number_is_required_for_registration(): void
+    public function test_email_only_registration_does_not_require_phone(): void
     {
         $response = $this->from(route('register'))
             ->post(route('register.store'), [
@@ -41,8 +41,9 @@ class RegistrationTest extends TestCase
                 'password_confirmation' => 'password',
             ]);
 
-        $response->assertSessionHasErrors('phone');
-        $this->assertGuest();
+        $response->assertSessionHasNoErrors();
+        $this->assertAuthenticated();
+        $this->assertNull(User::first()->phone);
     }
 
     public function test_phone_number_must_use_mainland_mobile_format(): void
@@ -80,7 +81,7 @@ class RegistrationTest extends TestCase
     public function test_empty_or_invalid_contact_fields_explain_failure_without_creating_user(): void
     {
         foreach ([
-            ['', '', '请填写邮箱地址，邮箱地址为必填项。', '请填写手机号码，手机号码为必填项。'],
+            ['', '', '请至少填写邮箱或手机号中的一项。', '请至少填写邮箱或手机号中的一项。'],
             ['not-an-email', '12345678901', '邮箱地址格式不正确，请填写有效的邮箱地址。', '手机号码格式不正确，请填写以1开头、第二位为3至9的11位中国大陆手机号码。'],
             ['invalid@', '1380013800', '邮箱地址格式不正确，请填写有效的邮箱地址。', '手机号码格式不正确，请填写以1开头、第二位为3至9的11位中国大陆手机号码。'],
             ['invalid', '138001380000', '邮箱地址格式不正确，请填写有效的邮箱地址。', '手机号码格式不正确，请填写以1开头、第二位为3至9的11位中国大陆手机号码。'],

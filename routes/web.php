@@ -145,3 +145,13 @@ Route::post('/payments/xunhu/notify', [XunhuPaymentController::class, 'notify'])
 
 Route::get('/photos/{uuid}/discussion', [CommentThreadController::class, 'index'])->middleware('throttle:120,1');
 Route::match(['post', 'delete'], '/comments/{comment}/like', [CommentThreadController::class, 'like'])->middleware(['auth', EnsureFreshUserSession::class, 'throttle:60,1'])->whereNumber('comment');
+
+// 邮件链接先展示确认，邮件安全扫描器的GET请求不会替换邮箱。
+Route::get('/mini/account/email/{user}/{token}', function (int $user, string $token, \App\Services\MiniProfileEmail $emails) {
+    $emails->check($user, $token);
+    return response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>验证邮箱</title><h1>验证球王影像新邮箱</h1><p>确认后将替换本站账号邮箱，WEB与小程序共用。请确认这是你本人发起的操作。</p><form method="post">'.csrf_field().'<button type="submit">确认验证新邮箱</button></form></html>')->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', 'noindex, nofollow');
+})->whereNumber('user')->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:20,1')->name('mini.email.confirm');
+Route::post('/mini/account/email/{user}/{token}', function (int $user, string $token, \App\Services\MiniProfileEmail $emails) {
+    $emails->confirm($user, $token);
+    return response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>邮箱验证完成</title><h1>邮箱验证完成</h1><p>请返回小程序重新读取个人资料。两端均可使用新邮箱与原密码登录。</p></html>')->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
+})->whereNumber('user')->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:10,1');

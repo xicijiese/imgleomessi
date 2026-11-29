@@ -1,0 +1,1 @@
+{"navigationBarTitleText": "相册", "enablePullDownRefresh": true, "backgroundTextStyle": "light", "usingComponents": {"focal-cover": "/components/focal-cover/index", "select-menu": "/components/select-menu/index"}}
