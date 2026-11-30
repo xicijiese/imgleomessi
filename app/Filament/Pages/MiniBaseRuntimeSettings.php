@@ -216,12 +216,12 @@ class MiniBaseRuntimeSettings extends Page
         $tabs = [];
         foreach (['terms' => '用户协议', 'privacy' => '隐私政策'] as $type => $title) {
             $reset = fn (Set $set) => $set($type.'.reviewed', false);
-            $tabs[] = Tab::make($title)->schema([
+            $tabs[] = Tab::make($title)->columns(2)->schema([
                 TextInput::make($type.'.version')->label('新版本号')->required()->maxLength(32)->live(onBlur: true)->afterStateUpdated($reset),
                 DatePicker::make($type.'.effective_on')->label('生效日期（北京时间）')->native()->live()->afterStateUpdated($reset)
                     ->helperText('草稿可暂不填；发布时必须已到生效日期，不自动定时发布。'),
-                Textarea::make($type.'.content')->label('正式全文（待人工核定）')->required()->rows(16)->maxLength(200000)->live(onBlur: true)->afterStateUpdated($reset),
-                Checkbox::make($type.'.reviewed')->label('已人工核对运营主体、信息用途、保存期限和权利受理；勾选不代表系统合规认证'),
+                Textarea::make($type.'.content')->columnSpanFull()->label('正式全文（待人工核定）')->required()->rows(16)->maxLength(200000)->live(onBlur: true)->afterStateUpdated($reset),
+                Checkbox::make($type.'.reviewed')->columnSpanFull()->label('已人工核对运营主体、信息用途、保存期限和权利受理；勾选不代表系统合规认证'),
             ]);
         }
 

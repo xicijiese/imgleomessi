@@ -825,3 +825,138 @@
         transition-duration: 0.01ms;
     }
 }
+
+/* 小程序设置工作台：左侧沿用 Filament 导航，设置与预览独立分栏。
+ * 使用显式作用域样式，避免依赖未被后台构建收录的 Tailwind 工具类。
+ */
+.mini-settings-page {
+    --mini-editor-border: var(--gray-200);
+    --mini-editor-muted: var(--gray-600);
+    --mini-editor-surface: white;
+}
+.dark .mini-settings-page {
+    --mini-editor-border: var(--gray-700);
+    --mini-editor-muted: var(--gray-400);
+    --mini-editor-surface: var(--gray-900);
+}
+.mini-settings-page .mini-settings-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 28px;
+    align-items: start;
+    max-width: 1500px;
+    width: 100%;
+}
+.mini-settings-layout > * { min-width: 0; }
+.mini-settings-page .mini-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-block: 14px;
+}
+.mini-settings-actions .fi-btn { min-height: 38px; }
+.mini-settings-page .mini-settings-preview {
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 112px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border: 1px solid var(--mini-editor-border);
+    border-radius: 16px;
+    background: var(--mini-editor-surface);
+    padding: 20px;
+    font-size: 14px;
+    line-height: 1.65;
+}
+.mini-settings-preview-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+.mini-settings-page .mini-settings-preview .mini-list-phone {
+    max-height: none;
+    overflow: visible;
+    margin-top: 16px;
+}
+.mini-settings-page .mini-settings-preview .mini-home-preview { border-radius: 24px; }
+.mini-settings-page .mini-preview-hero { height: 176px; }
+.mini-settings-page .mini-settings-preview .mini-list-select,
+.mini-settings-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 40px;
+    margin-top: 8px;
+    padding: 9px 12px;
+    border: 1px solid var(--mini-editor-border);
+    border-radius: 8px;
+    background: var(--mini-editor-surface);
+    color: inherit;
+    font: inherit;
+    line-height: 1.6;
+}
+.mini-settings-input:focus,
+.mini-settings-page .mini-list-select:focus {
+    outline: 2px solid var(--primary-500);
+    outline-offset: 2px;
+}
+.mini-settings-input:disabled { opacity: .6; cursor: not-allowed; }
+.mini-settings-page textarea.mini-settings-input { resize: vertical; min-height: 112px; }
+.mini-settings-field { display: block; font-size: 14px; font-weight: 500; margin-block: 16px; }
+.mini-settings-check { display: flex; align-items: center; gap: 10px; margin-block: 20px; font-weight: 500; }
+.mini-settings-check input { width: 18px; height: 18px; accent-color: var(--primary-600); }
+.mini-settings-info-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.mini-settings-info-fields .mini-settings-field { margin-block: 12px; }
+.mini-settings-info-fields .mini-settings-field:first-child { grid-column: 1 / -1; }
+.mini-settings-contact textarea.mini-settings-input { min-height: 72px; }
+.mini-settings-sections { display: grid; gap: 24px; }
+.mini-settings-page .mini-settings-note,
+.mini-settings-page .mini-list-note,
+.mini-settings-page .mini-preview-caption {
+    display: block;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--mini-editor-muted);
+    margin-block: 12px;
+}
+.mini-settings-empty {
+    display: grid;
+    place-items: center;
+    min-height: 230px;
+    padding: 24px;
+    margin-block: 20px;
+    border: 1px dashed var(--mini-editor-border);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--mini-editor-muted) 4%, transparent);
+    color: var(--mini-editor-muted);
+    text-align: center;
+}
+.mini-settings-document-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.9; margin-block: 20px; }
+.mini-settings-page [role='alert'] { color: var(--danger-600); overflow-wrap: anywhere; }
+.mini-settings-page .fi-sc-tabs { min-width: 0; }
+.mini-settings-page .fi-tabs { flex-wrap: wrap; }
+.mini-settings-page .fi-section-content > p { font-size: 14px; line-height: 1.8; }
+.mini-settings-page .fi-fo-field { min-width: 0; }
+.mini-settings-page .fi-fo-field-wrp-helper-text { line-height: 1.75; }
+@media (min-width: 1920px) {
+    .mini-settings-page .mini-settings-layout { grid-template-columns: minmax(0, 1fr) 420px; gap: 32px; }
+}
+@media (max-width: 1279px) {
+    .mini-settings-page .mini-settings-layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
+    .mini-settings-page .mini-settings-preview { padding: 16px; }
+}
+@media (max-width: 1023px) {
+    .mini-settings-page .mini-settings-layout { grid-template-columns: minmax(0, 1fr); }
+    .mini-settings-page .mini-settings-preview { position: static; max-height: none; width: 100%; max-width: 440px; }
+}
+@media (max-width: 639px) {
+    .mini-settings-info-fields { grid-template-columns: minmax(0, 1fr); }
+    .mini-settings-page .mini-settings-actions { gap: 8px; }
+}
+.mini-settings-page .fi-fo-text-input { max-width: 760px; }
+.mini-settings-page .fi-fo-select { max-width: 640px; }
+.mini-settings-page .fi-fo-field:has(input[type='number']) .fi-input-wrp { max-width: 240px; }
+.mini-settings-preview-nav { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--mini-editor-border); }
+.mini-settings-preview-nav button { padding: 8px 12px; border-radius: 8px; font: inherit; cursor: pointer; }
+.mini-settings-preview-nav button[aria-pressed='true'] { background: var(--primary-50); color: var(--primary-700); font-weight: 600; }
+.dark .mini-settings-preview-nav button[aria-pressed='true'] { background: var(--gray-800); color: var(--primary-400); }
+.mini-settings-preview-nav button:focus-visible { outline: 2px solid var(--primary-500); outline-offset: 2px; }

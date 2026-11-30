@@ -1,4 +1,4 @@
-<x-filament-panels::page>
+<x-filament-panels::page class="mini-settings-page">
     @php
         $shortcutIcons = ['M02' => 'image', 'M03' => 'images', 'M04' => 'layout-grid', 'M06' => 'image', 'M08' => 'layout-grid', 'M25' => 'info', 'M26' => 'history', 'recruit' => 'users-round'];
         $previewIcon = static function (string $name): \Illuminate\Support\HtmlString {
@@ -9,7 +9,7 @@
         };
     @endphp
     <p>仅配置小程序首页。草稿不公开，发布和恢复不会改动网站首页、Filament品牌或用户外观偏好。</p>
-    <div class="flex flex-wrap gap-3">
+    <div class="mini-settings-actions">
         <x-filament::button wire:click="save" wire:loading.attr="disabled">保存草稿</x-filament::button>
         <x-filament::button wire:click="restorePrevious" color="gray" wire:confirm="确认将上一版载入草稿？当前草稿会被替换，检查并发布后才生效。" wire:loading.attr="disabled">上一发布版载入草稿</x-filament::button>
         <x-filament::button wire:click="publish" wire:loading.attr="disabled">检查并发布</x-filament::button>
@@ -26,10 +26,10 @@
             </ul>
         </div>
     @endif
-    <div class="mini-editor-layout">
+    <div class="mini-editor-layout mini-settings-layout">
         <div>{{ $this->form }}</div>
-        <section>
-            <div class="flex flex-wrap gap-3">
+        <section class="mini-settings-preview">
+            <div class="mini-settings-actions">
                 <x-filament::button wire:click="refreshPreview" color="gray">更新草稿预览</x-filament::button>
                 <x-filament::button wire:click="$set('previewTheme', '{{ $previewTheme === 'dark' ? 'light' : 'dark' }}')" color="gray">预览{{ $previewTheme === 'dark' ? '浅色' : '深色' }}</x-filament::button>
             </div>

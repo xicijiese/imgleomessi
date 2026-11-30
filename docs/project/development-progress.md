@@ -1,3 +1,7 @@
+2026-11-30小程序后台UI修复：五页采用左导航/中设置/右预览布局，修正未打包工具类造成的混排与超宽控件；保留全部字段、发布及权限规则。正式资源构建与72项704断言、本地五页桌面检查通过。尚未同步生产，完整记录见[小程序追踪表1.256节](miniprogram-development-progress.md)。
+
+2026-11-30生产更新执行：用户将/www/wwwroot/img.leomessi.cn从f2997c8更新至bd6bce2，备份后五项小程序迁移第17批完成，依赖/WEB构建及原Redis队列恢复；用户确认首页/图片/admin可用，公开小程序接口200。登录开关/后台内容发布及体验版仍后续进行，完整证据见[小程序追踪表1.255节](miniprogram-development-progress.md)。
+
 2026-11-29现有WEB兼容更新教程：按用户明确GitHub main→/www/wwwroot/img.leomessi.cn流程，将备份/共享账号迁移/依赖构建/队列与旧WEB回归、小程序后台及体验版步骤写入部署主文档顶部。未推送或操作生产；完整记录见[小程序追踪表V4.42第1.254节](miniprogram-development-progress.md)。
 
 2026-11-29小程序改密规则：仅MiniAccountSecurity.password删除原密码校验，保留关联微信挑战及共享密码全设备撤销；WEB改密流程未改。含WEB兼容24项124断言通过，无生产操作。详见[小程序追踪表V4.35第1.247节](miniprogram-development-progress.md)。
