@@ -167,8 +167,8 @@ class MiniHomepageSettings extends Page
                     ->disk('public')->fetchFileInformation(false)
                     ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => app(MiniBannerMedia::class)->upload(auth()->user(), $file))
                     ->getUploadedFileUsing(function (string $file): ?array {
-                        $url = app(MiniBannerMedia::class)->url($file);
-                        return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => url($url)] : null;
+                        $url = app(MiniBannerMedia::class)->previewUrl($file);
+                        return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => $url] : null;
                     })
                     ->helperText('JPG、PNG、WebP，最大5MB、4096×4096像素；转为最长边2048像素的展示图。移除仅取消引用，保留历史版本文件。'),
                 TextInput::make('x')->label('手机封面横向焦点（%）')->integer()->minValue(0)->maxValue(100)->default(50),
@@ -184,8 +184,8 @@ class MiniHomepageSettings extends Page
                     ->disk('public')->fetchFileInformation(false)
                     ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => app(MiniBannerMedia::class)->uploadIcon(auth()->user(), $file))
                     ->getUploadedFileUsing(function (string $file): ?array {
-                        $url = app(MiniBannerMedia::class)->url($file);
-                        return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => url($url)] : null;
+                        $url = app(MiniBannerMedia::class)->previewUrl($file);
+                        return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => $url] : null;
                     })
                     ->helperText('JPG、PNG、WebP，最大5MB、4096×4096像素；居中裁成512×512，铺满整个圆圈。建议使用主体铺满的正方形图片；移除恢复默认图标，历史文件保留。'),
                 TextInput::make('title')->label('名称')->maxLength(30), $target(), $resource(), $external(), $enabled(),

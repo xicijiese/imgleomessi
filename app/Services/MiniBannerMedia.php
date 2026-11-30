@@ -47,6 +47,14 @@ class MiniBannerMedia
         return $key;
     }
 
+    public function previewUrl(mixed $key): ?string
+    {
+        if (! $this->url($key)) return null;
+        preg_match('~^settings/mini-(banners|shortcuts)/([0-9a-f-]{36}\.webp)$~D', $key, $parts);
+
+        return route('mini.admin.media', ['kind' => $parts[1], 'filename' => $parts[2]], absolute: false);
+    }
+
     public function url(mixed $key): ?string
     {
         if (! is_string($key) || ! preg_match('~^settings/mini-(banners|shortcuts)/[0-9a-f-]{36}\.webp$~D', $key)) return null;

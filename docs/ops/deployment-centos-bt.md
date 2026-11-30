@@ -1,3 +1,102 @@
+## 2026-11-30已保存图标持续加载修复（优先于下方旧清单）
+
+本轮9文件清单：.scratch/artifacts/mini-admin-media-preview-release-20261130.txt。上一轮21文件清单不包含新控制器/测试，不能复用。根因为生产CDN图标无跨域读取许可，Filament fetch预览失败且不结束加载；已改管理员会话保护的同源媒体流读取，图标及轮播共修，不改CDN防盗链/CORS，不需重传已保存文件。
+
+本机先核当前main和空暂存区，再执行git add --pathspec-from-file=.scratch/artifacts/mini-admin-media-preview-release-20261130.txt，git diff --cached --check/stat/name-only，确认只有9文件后提交推送。本轮未代提交。生产沿用下方备份/快进更新流程；本次必须在Git更新后，以www执行PHP8.3的artisan route:clear和artisan view:clear，再刷新PHP-FPM并恢复服务。无迁移、依赖/前端资源变动，不需上传小程序。生产后台刷新后既有图标直接加载，移除仅取消当前引用，不删除历史文件；若仍失败保留本次同源请求状态继续排查。
+
+### 本机PowerShell：暂存本次9文件
+
+```powershell
+Set-Location F:\cursor\messiimage
+if ((git branch --show-current).Trim() -ne 'main') { throw '当前不是main，已停止。' }
+if (@(git diff --cached --name-only).Count -gt 0) { throw '暂存区已有内容，请先核对。' }
+
+git add --pathspec-from-file=.scratch/artifacts/mini-admin-media-preview-release-20261130.txt
+if ($LASTEXITCODE -ne 0) { throw '暂存失败，已停止。' }
+
+git diff --cached --check
+if ($LASTEXITCODE -ne 0) { throw '差异检查失败，已停止。' }
+
+git diff --cached --stat
+git diff --cached --name-only
+```
+
+核对输出仅有清单9文件后执行：
+
+```powershell
+git commit -m "修复小程序后台上传图片预览持续加载"
+if ($LASTEXITCODE -ne 0) { throw '提交失败，已停止。' }
+
+git push origin main
+if ($LASTEXITCODE -ne 0) { throw '推送失败，已停止，不要强制推送。' }
+
+git rev-parse HEAD
+```
+
+### 宝塔服务器终端：备份并更新
+
+先备份浏览器未保存的编辑。整块执行；失败自动停止，进入维护后如失败先排查，不跳过错误继续恢复服务。已有未跟踪宝塔文件保留，生产.env/数据不覆盖。最后提交号应与本机一致。
+
+```bash
+(
+    set -euo pipefail
+    cd /www/wwwroot/img.leomessi.cn
+
+    PHP_BIN=/www/server/php/83/bin/php
+    test -x "$PHP_BIN"
+    test -x /etc/init.d/php-fpm-83
+    command -v runuser >/dev/null
+
+    if [ "$(git branch --show-current)" != main ]; then
+        echo "当前不是main，已停止。"
+        exit 1
+    fi
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+        echo "服务器存在已跟踪文件的修改，已停止，未覆盖。"
+        exit 1
+    fi
+
+    git fetch origin
+    git merge-base --is-ancestor HEAD origin/main
+    git log --oneline HEAD..origin/main
+
+    if [ -n "$(git diff --name-only HEAD..origin/main -- composer.json composer.lock package.json package-lock.json database/migrations)" ]; then
+        echo "远端包含额外依赖或迁移变更，已停止，不适用本教程。"
+        exit 1
+    fi
+
+    DEPLOY_STAMP=$(date +%Y%m%d-%H%M%S)
+    DEPLOY_BACKUP=/www/backup/img-leomessi-releases/$DEPLOY_STAMP
+    install -d -m 700 "$DEPLOY_BACKUP"
+    git rev-parse HEAD > "$DEPLOY_BACKUP/previous-commit.txt"
+    git archive --format=tar.gz --output="$DEPLOY_BACKUP/code-before.tar.gz" HEAD
+    cp -p .env "$DEPLOY_BACKUP/production.env"
+    chmod 600 "$DEPLOY_BACKUP/production.env"
+    printf '本次备份目录：%s\n' "$DEPLOY_BACKUP"
+
+    runuser -u www -- "$PHP_BIN" artisan down --retry=60
+
+    git merge --ff-only origin/main
+
+    runuser -u www -- "$PHP_BIN" artisan route:clear
+    runuser -u www -- "$PHP_BIN" artisan view:clear
+    runuser -u www -- "$PHP_BIN" artisan queue:restart
+    /etc/init.d/php-fpm-83 reload
+
+    runuser -u www -- "$PHP_BIN" artisan up
+
+    curl -fsS --connect-timeout 8 --max-time 20 \
+        https://img.leomessi.cn/api/mini/v1/home -o /dev/null
+    git rev-parse HEAD
+    echo "上传预览修复已部署，首页接口检查通过。"
+)
+```
+
+### 后台复验
+
+打开https://img.leomessi.cn/admin，Ctrl+F5后进入首页配置→快捷入口。既有图标应加载预览，不需重传；移除仅取消引用，若只测试移除不想改变线上则不发布。另检查轮播专用运营图同样恢复。无需小程序重新上传、数据库迁移、依赖安装或WEB资源构建；不改COS/CDN。若仍加载失败，采集/admin/mini-media/.../preview的状态继续定位，不关闭鉴权。以上是教程，agent尚未代提交/部署。
+
+
 ## 2026-11-30本次发布操作：协议独立管理＋快捷入口上传图标
 
 本节为本轮实际工作区的可复制教程，覆盖下方旧清单/旧成对发布步骤。本机已生成21文件清单.scratch/artifacts/mini-agreements-icons-release-20261130.txt并通过git add --dry-run预检；未实际暂存/提交/推送。只包含本轮业务、回归和现有主文档，排除chajian、ZIP、.env、数据库和本机产物，清单自身不提交。部署前复制备份浏览器未保存的正文，代码更新后重新打开后台。
