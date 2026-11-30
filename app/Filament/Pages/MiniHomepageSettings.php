@@ -128,7 +128,30 @@ class MiniHomepageSettings extends Page
     {
         abort_unless(static::canAccess(), 403);
         // 预览只接受表单字段，经DTO筛选；不提供匿名草稿预览接口。
-        $this->previewData = app(MiniHomepage::class)->payload(preview: $this->form->getState());
+        $config = $this->form->getState(shouldCallHooksBefore: false);
+        $previewMedia = [];
+        foreach (['banners' => 'image_key', 'shortcuts' => 'icon_key'] as $section => $field) {
+            foreach ($config[$section] ?? [] as $index => $row) {
+                $file = $row[$field] ?? null;
+                if ($file instanceof TemporaryUploadedFile) {
+                    $key = 'preview:'.$file->getFilename();
+                    $previewMedia[$key] = $file->temporaryUrl();
+                    $config[$section][$index][$field] = $key;
+                } elseif (is_string($file) && filled($file)) {
+                    $previewMedia[$file] = app(MiniBannerMedia::class)->previewUrl($file);
+                }
+            }
+        }
+        $this->previewData = app(MiniHomepage::class)->payload(preview: $config, previewMedia: $previewMedia);
+    }
+
+    private function uploadMedia(TemporaryUploadedFile $file, FileUpload $component, bool $icon): string
+    {
+        try {
+            return $icon ? app(MiniBannerMedia::class)->uploadIcon(auth()->user(), $file) : app(MiniBannerMedia::class)->upload(auth()->user(), $file);
+        } catch (ValidationException $error) {
+            throw ValidationException::withMessages([$component->getStatePath() => collect($error->errors())->flatten()->all()]);
+        }
     }
 
     private function bannerLabel(array $state): HtmlString
@@ -165,7 +188,7 @@ class MiniHomepageSettings extends Page
                 FileUpload::make('image_key')->label('专用运营图（使用时清空图库展示图）')
                     ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)
                     ->disk('public')->fetchFileInformation(false)
-                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => app(MiniBannerMedia::class)->upload(auth()->user(), $file))
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component) => $this->uploadMedia($file, $component, false))
                     ->getUploadedFileUsing(function (string $file): ?array {
                         $url = app(MiniBannerMedia::class)->previewUrl($file);
                         return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => $url] : null;
@@ -182,7 +205,7 @@ class MiniHomepageSettings extends Page
                     ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)
                     ->validationMessages(['image' => '请选择有效图片。', 'mimetypes' => '仅支持JPG、PNG和WebP图片。', 'max' => '图标不能超过5MB。'])
                     ->disk('public')->fetchFileInformation(false)
-                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => app(MiniBannerMedia::class)->uploadIcon(auth()->user(), $file))
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component) => $this->uploadMedia($file, $component, true))
                     ->getUploadedFileUsing(function (string $file): ?array {
                         $url = app(MiniBannerMedia::class)->previewUrl($file);
                         return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => $url] : null;

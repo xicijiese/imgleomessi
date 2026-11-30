@@ -1,3 +1,116 @@
+## 2026-11-30临时图预览/尺寸错误及生产登录开关（最新增量）
+
+当前基于用户已部署3e1f7ce。本次8文件清单.scratch/artifacts/mini-temporary-preview-release-20261130.txt，修复预览误调用保存钩子及上传尺寸错误未中文定位；新图走Livewire临时签名预览，已保存图仍走管理员同源预览。沿用下方main提交、备份/快进更新及清视图/刷新PHP-FPM流程；无迁移、依赖/WEB资源变化、原生包变化，不需重传小程序。本轮尚未代提交部署。原图须符合已标注5MB及4096×4096限制，失败会明确标出具体上传框，不再只报validation.dimensions。
+
+生产登录已明确是独立配置问题：用户确认缓存auth_enabled=false，微信凭据及四表存在；公开两份协议1.0.0已200。生产.env确保只有一行WECHAT_MINI_AUTH_ENABLED=true，保持WECHAT_MINI_EMAIL_BINDING_ENABLED=false，随后在生产目录以www执行PHP8.3 artisan config:cache并reload PHP-FPM。不要输出密钥、重建APP_KEY、重跑迁移或重复发布协议。无令牌GET /api/mini/v1/auth/me应由503变为401，401在这里表示服务已开放但请求未携带登录凭证；实际微信登录仍需用户复验。
+
+### 本轮可复制发布步骤（8文件）
+
+本机PowerShell暂存：
+
+```powershell
+Set-Location F:\cursor\messiimage
+
+if ((git branch --show-current).Trim() -ne 'main') {
+    throw '当前不是main，已停止。'
+}
+if (@(git diff --cached --name-only).Count -gt 0) {
+    throw '暂存区已有内容，请先核对。'
+}
+
+git add --pathspec-from-file=.scratch/artifacts/mini-temporary-preview-release-20261130.txt
+if ($LASTEXITCODE -ne 0) { throw '暂存失败，已停止。' }
+
+git diff --cached --check
+if ($LASTEXITCODE -ne 0) { throw '差异检查失败，已停止。' }
+git diff --cached --stat
+git diff --cached --name-only
+```
+
+应显示清单内8文件；确认后提交推送：
+
+```powershell
+git commit -m "修复临时图片草稿预览与上传校验提示"
+if ($LASTEXITCODE -ne 0) { throw '提交失败，已停止。' }
+
+git push origin main
+if ($LASTEXITCODE -ne 0) { throw '推送失败，已停止，不要强制推送。' }
+
+git rev-parse HEAD
+```
+
+宝塔文件管理编辑生产/www/wwwroot/img.leomessi.cn/.env：确保仅一行WECHAT_MINI_AUTH_ENABLED=true，邮箱绑定仍WECHAT_MINI_EMAIL_BINDING_ENABLED=false；若已按本轮指导修改，不重复添加。不把密钥发到对话、不上传.env到Git。本轮配置备份是在这一步保存后进行，生产原APP_KEY/其他配置不更改。
+
+宝塔服务器终端整块执行（先复制备份浏览器未保存内容）：
+
+```bash
+(
+    set -euo pipefail
+    cd /www/wwwroot/img.leomessi.cn
+
+    PHP_BIN=/www/server/php/83/bin/php
+    test -x "$PHP_BIN"
+    test -x /etc/init.d/php-fpm-83
+    command -v runuser >/dev/null
+
+    if [ "$(git branch --show-current)" != main ]; then
+        echo "当前不是main，已停止。"
+        exit 1
+    fi
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+        echo "服务器存在已跟踪文件的修改，已停止，未覆盖。"
+        exit 1
+    fi
+
+    git fetch origin
+    git merge-base --is-ancestor HEAD origin/main
+    git log --oneline HEAD..origin/main
+
+    if [ -n "$(git diff --name-only HEAD..origin/main -- composer.json composer.lock package.json package-lock.json database/migrations)" ]; then
+        echo "远端包含额外依赖或迁移变更，已停止，不适用本教程。"
+        exit 1
+    fi
+
+    DEPLOY_STAMP=$(date +%Y%m%d-%H%M%S)
+    DEPLOY_BACKUP=/www/backup/img-leomessi-releases/$DEPLOY_STAMP
+    install -d -m 700 "$DEPLOY_BACKUP"
+    git rev-parse HEAD > "$DEPLOY_BACKUP/previous-commit.txt"
+    git archive --format=tar.gz --output="$DEPLOY_BACKUP/code-before.tar.gz" HEAD
+    cp -p .env "$DEPLOY_BACKUP/production.env"
+    chmod 600 "$DEPLOY_BACKUP/production.env"
+    printf '本次备份目录：%s\n' "$DEPLOY_BACKUP"
+
+    runuser -u www -- "$PHP_BIN" artisan down --retry=60
+    git merge --ff-only origin/main
+
+    runuser -u www -- "$PHP_BIN" artisan config:cache
+    runuser -u www -- "$PHP_BIN" artisan view:clear
+    runuser -u www -- "$PHP_BIN" artisan queue:restart
+    /etc/init.d/php-fpm-83 reload
+    runuser -u www -- "$PHP_BIN" artisan up
+
+    curl -fsS --connect-timeout 8 --max-time 20 \
+        https://img.leomessi.cn/api/mini/v1/home -o /dev/null
+
+    AUTH_STATUS=$(curl -sS --connect-timeout 8 --max-time 20 \
+        -H 'Accept: application/json' -o /dev/null -w '%{http_code}' \
+        https://img.leomessi.cn/api/mini/v1/auth/me)
+
+    printf '未登录认证接口状态：%s（预期401）\n' "$AUTH_STATUS"
+    git rev-parse HEAD
+
+    if [ "$AUTH_STATUS" != 401 ]; then
+        echo "网站已恢复，代码已更新，但账号接口检查未通过，请保留输出继续排查。"
+        exit 1
+    fi
+
+    echo "代码更新完成，首页正常，账号接口已开放。"
+)
+```
+
+维护期间任何命令失败先排查，不跳过错误手工继续；脚本账号接口检查位于恢复服务之后，未通过时网站仍已恢复。401表示未携带登录凭证，是本次“账号服务已开放”的预期检查，不代表微信真实登录已验收。若保留503先核开关/运行缓存，不重发协议或重迁移。最终提交号与本机一致后，生产后台Ctrl+F5复验新图更新预览、保存、发布；超过4096像素的图仍应中文提示。手机退出重进复验登录，无需重新上传原生包。
+
+
 ## 2026-11-30已保存图标持续加载修复（优先于下方旧清单）
 
 本轮9文件清单：.scratch/artifacts/mini-admin-media-preview-release-20261130.txt。上一轮21文件清单不包含新控制器/测试，不能复用。根因为生产CDN图标无跨域读取许可，Filament fetch预览失败且不结束加载；已改管理员会话保护的同源媒体流读取，图标及轮播共修，不改CDN防盗链/CORS，不需重传已保存文件。

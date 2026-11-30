@@ -108,10 +108,12 @@ class MiniHomepage
         return in_array($page, ['M02', 'M03', 'M04', 'M25', 'M26'], true) ? ['page' => $page] : null;
     }
 
-    public function payload(?int $categoryId = null, ?string $cursor = null, ?array $preview = null): array
+    public function payload(?int $categoryId = null, ?string $cursor = null, ?array $preview = null, array $previewMedia = []): array
     {
         $published = $this->settings->published();
         $config = $preview ?? $published['config'];
+        $mediaUrl = fn (mixed $key) => $preview !== null && is_string($key) && array_key_exists($key, $previewMedia)
+            ? $previewMedia[$key] : app(MiniBannerMedia::class)->url($key);
         $display = $config['display'] ?? $this->settings->defaults()['display'];
         $enabled = fn (string $key) => collect($config[$key])->where('enabled', true)->values();
         $menus = $enabled('menus')->filter(fn ($row) => empty($row['category_id']) || $this->category((int) $row['category_id']))
@@ -145,22 +147,22 @@ class MiniHomepage
         return [
             'schema_version' => 1, 'config_version' => $published['version'], 'name' => '球王影像', 'default_theme' => app(MiniShareSettings::class)->published()['theme'],
             'carousel' => ['autoplay' => (bool) $display['autoplay'], 'interval' => (int) $display['interval']],
-            'banners' => $enabled('banners')->filter(fn ($row) => (blank($row['start'] ?? null) || $row['start'] <= $now) && (blank($row['end'] ?? null) || $row['end'] > $now))->map(function ($row) {
+            'banners' => $enabled('banners')->filter(fn ($row) => (blank($row['start'] ?? null) || $row['start'] <= $now) && (blank($row['end'] ?? null) || $row['end'] > $now))->map(function ($row) use ($mediaUrl) {
                 $photo = $this->publicPhotos()->find($row['photo_id'] ?? 0);
                 $target = $this->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null));
                 $image = filled($row['image_key'] ?? null)
-                    ? $this->absolute(app(MiniBannerMedia::class)->url($row['image_key']))
+                    ? $this->absolute($mediaUrl($row['image_key']))
                     : ($photo ? $this->absolute(PublicMediaUrl::display($photo)) : null);
 
                 if (! $image || (filled($row['target'] ?? null) && ! $target)) return null;
 
                 return array_filter(['focal' => ['x' => (int) ($row['x'] ?? 50), 'y' => (int) ($row['y'] ?? 50)], 'title' => ($row['title'] ?? null) ?: ($photo?->title ?? ''), 'image_url' => $image, 'fallback_url' => $this->fallback($image), 'target' => $target], fn ($value) => $value !== null);
             })->filter()->values()->all(),
-            'shortcuts' => $enabled('shortcuts')->map(function ($row) {
+            'shortcuts' => $enabled('shortcuts')->map(function ($row) use ($mediaUrl) {
                 $target = $this->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null));
 
                 return $target ? ['title' => $row['title'], 'target' => $target,
-                    'icon_url' => $this->absolute(app(MiniBannerMedia::class)->url($row['icon_key'] ?? null))] : null;
+                    'icon_url' => $this->absolute($mediaUrl($row['icon_key'] ?? null))] : null;
             })->filter()->values()->all(),
             'notices' => $enabled('notices')->filter(fn ($row) => (blank($row['start'] ?? null) || str_replace('T', ' ', $row['start']) <= $now) && (blank($row['end'] ?? null) || str_replace('T', ' ', $row['end']) > $now))
                 ->map(fn ($row) => ['title' => $row['title'], 'body' => $row['body']])->values()->all(),

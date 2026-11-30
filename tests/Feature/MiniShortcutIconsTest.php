@@ -34,7 +34,7 @@ class MiniShortcutIconsTest extends TestCase
         $this->assertEmpty(app(MiniHomepage::class)->payload()['shortcuts'][0]['icon_url'] ?? null);
         $this->actingAs($admin);
         $page = Livewire::test(MiniHomepageSettings::class)->assertHasNoErrors();
-        $this->assertStringContainsString('/'.$key, $page->get('previewData')['shortcuts'][0]['icon_url']);
+        $this->assertStringContainsString('/admin/mini-media/shortcuts/'.basename($key).'/preview', $page->get('previewData')['shortcuts'][0]['icon_url']);
         $service->publish($admin, $config, 1, 0);
         $payload = $this->getJson('/api/mini/v1/home')->assertOk()->json('data.shortcuts');
         $this->assertStringContainsString('/'.$key, $payload[0]['icon_url']);
@@ -78,5 +78,52 @@ class MiniShortcutIconsTest extends TestCase
         }
         $this->expectException(ValidationException::class);
         app(MiniBannerMedia::class)->uploadIcon($admin, UploadedFile::fake()->createWithContent('icon.svg', '<svg onload="alert(1)"></svg>'));
+    }
+
+    public function test_unsaved_uploaded_icon_can_preview_without_creating_stored_files_or_config(): void
+    {
+        Storage::fake('public');
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        $page = Livewire::test(MiniHomepageSettings::class);
+        $key = array_key_first($page->get('data.shortcuts'));
+        $page->set('data.shortcuts.'.$key.'.icon_key', [UploadedFile::fake()->image('new.png', 600, 600)])
+            ->call('refreshPreview')->assertHasNoErrors();
+        $url = $page->get('previewData')['shortcuts'][0]['icon_url'];
+        $this->assertNotEmpty($url);
+        $this->assertStringContainsString('livewire', $url);
+        $this->assertSame([], Storage::disk('public')->allFiles('settings/mini-shortcuts'));
+        $this->assertDatabaseCount('mini_config_states', 0);
+        $page->call('save')->assertHasNoErrors();
+        $this->assertCount(1, Storage::disk('public')->allFiles('settings/mini-shortcuts'));
+    }
+
+    public function test_oversize_image_errors_are_chinese_and_point_to_the_upload_field(): void
+    {
+        Storage::fake('public');
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        $page = Livewire::test(MiniHomepageSettings::class);
+        $key = array_key_first($page->get('data.shortcuts'));
+        $path = 'data.shortcuts.'.$key.'.icon_key';
+        $page->set($path, [UploadedFile::fake()->image('wide.png', 4097, 16)])->call('save')
+            ->assertHasErrors([$path])->assertSee('图片宽和高均不能超过4096像素。')->assertDontSee('validation.dimensions');
+        $page->call('publish')->assertHasErrors([$path])->assertSee('图片宽和高均不能超过4096像素。');
+        $this->assertDatabaseCount('mini_config_states', 0);
+        $this->assertSame([], Storage::disk('public')->allFiles('settings/mini-shortcuts'));
+    }
+
+    public function test_unsaved_banner_can_preview_without_writing_media_or_configuration(): void
+    {
+        Storage::fake('public');
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        $page = Livewire::test(MiniHomepageSettings::class);
+        $config = app(MiniHomeSettings::class)->defaults();
+        $config['banners'] = [['title' => '未保存轮播', 'enabled' => true]];
+        $page->fillForm($config);
+        $key = array_key_first($page->get('data.banners'));
+        $page->set('data.banners.'.$key.'.image_key', [UploadedFile::fake()->image('banner.png', 800, 600)])
+            ->call('refreshPreview')->assertHasNoErrors();
+        $this->assertStringContainsString('livewire', $page->get('previewData')['banners'][0]['image_url']);
+        $this->assertSame([], Storage::disk('public')->allFiles('settings/mini-banners'));
+        $this->assertDatabaseCount('mini_config_states', 0);
     }
 }

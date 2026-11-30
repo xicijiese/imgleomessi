@@ -23,7 +23,10 @@ class MiniBannerMedia
     private function store(User $actor, UploadedFile $file, bool $icon): string
     {
         abort_unless(User::find($actor->id)?->isAdministrator(), 403);
-        Validator::make(['image' => $file], ['image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096']])->validate();
+        Validator::make(['image' => $file], ['image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096']], [
+            'image.required' => '请选择图片。', 'image.file' => '上传文件无效，请重新选择。', 'image.image' => '无法读取图片，请使用JPG、PNG或WebP。',
+            'image.mimes' => '仅支持JPG、PNG和WebP图片。', 'image.max' => '图片不能超过5MB。', 'image.dimensions' => '图片宽和高均不能超过4096像素。',
+        ])->validate();
         $source = @imagecreatefromstring($file->get());
         if (! $source) throw ValidationException::withMessages(['image' => '无法读取图片，请重新选择。']);
         $ratio = min(1, 2048 / max(imagesx($source), imagesy($source)));
