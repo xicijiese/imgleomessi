@@ -1,6 +1,7 @@
 {
     "pages": [
         "pages/home/index",
+        "pages/web/index",
         "pages/gallery/index",
         "pages/photo/index",
         "pages/albums/index",

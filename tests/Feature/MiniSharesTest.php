@@ -180,7 +180,7 @@ class MiniSharesTest extends TestCase
         $stale->call('save', true)->assertHasErrors(['data']);
         $page->call('restorePrevious')->assertHasNoErrors()->assertSet('data.theme', 'light');
         $this->getJson('/api/mini/v1/appearance')->assertJsonPath('data.theme', 'dark');
-        $page->call('refreshPreview')->assertHasNoErrors()->assertSet('preview.title', '球王影像');
+        $page->set('previewMode', 'actual')->call('refreshPreview')->assertHasNoErrors()->assertSet('preview.title', '球王影像');
         $this->assertSame('网站原配置', Setting::value('sharing', 'defaults')['title']);
         $this->actingAs(User::factory()->create(['role' => 'editor']))->get('/admin/mini-appearance-share-settings')->assertForbidden();
     }

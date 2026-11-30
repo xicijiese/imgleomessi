@@ -2,6 +2,7 @@ export interface Target {
     page: string;
     id?: string;
     section?: string;
+    url?: string;
 }
 export interface ImageItem {
     focal?: { x: number; y: number };

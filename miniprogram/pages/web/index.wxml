@@ -1,0 +1,2 @@
+<web-view wx:if="{{src}}" src="{{src}}" binderror="failed"/>
+<view wx:else class="web-feedback theme-{{theme}}"><text>{{loading ? '正在打开网页…' : error}}</text><button wx:if="{{error}}" hover-class="none" bindtap="load">重新加载</button></view>

@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 class MiniHomeSettings
 {
-    public const TARGETS = ['M02' => '图库', 'M03' => '相册', 'M04' => '专题列表', 'M06' => '图片详情', 'M08' => '专题详情', 'M25' => '关于本站', 'M25-recruit' => '招募共建者', 'M26' => '时间线'];
+    public const TARGETS = ['M02' => '图库', 'M03' => '相册', 'M04' => '专题列表', 'M06' => '图片详情', 'M08' => '专题详情', 'M25' => '关于本站', 'M25-recruit' => '招募共建者', 'M26' => '时间线', 'WEB' => '外部网页'];
 
     public function defaults(): array
     {
@@ -24,7 +24,7 @@ class MiniHomeSettings
                 ['title' => '相册', 'target' => 'M03', 'enabled' => true],
             ],
             'notices' => [], 'topics' => [],
-            'menus' => [['title' => '全部', 'category_id' => null, 'enabled' => true]],
+            'menus' => [],
         ];
     }
 
@@ -122,8 +122,8 @@ class MiniHomeSettings
         foreach (['banners' => 5, 'shortcuts' => 12, 'notices' => 20, 'topics' => 12, 'menus' => 8] as $section => $max) {
             $rules['config.'.$section] = ['present', 'array', 'max:'.$max];
             $keys = match ($section) {
-                'banners' => 'photo_id,image_key,target,resource,title,enabled,x,y,start,end',
-                'shortcuts' => 'title,target,resource,enabled',
+                'banners' => 'photo_id,image_key,target,resource,external_url,title,enabled,x,y,start,end',
+                'shortcuts' => 'title,target,resource,external_url,enabled',
                 'notices' => 'title,body,start,end,enabled',
                 'topics' => 'slug,enabled',
                 'menus' => 'title,category_id,enabled',
@@ -147,6 +147,8 @@ class MiniHomeSettings
             'config.banners.*.photo_id' => ['nullable', 'integer', 'min:1'],
             'config.banners.*.image_key' => ['nullable', 'string', 'regex:~^settings/mini-banners/[0-9a-f-]{36}\.webp$~D'],
             'config.banners.*.target' => ['nullable', Rule::in(array_keys(self::TARGETS))],
+            'config.banners.*.external_url' => ['nullable', 'string', 'max:2048'],
+            'config.shortcuts.*.external_url' => ['nullable', 'string', 'max:2048'],
             'config.banners.*.resource' => ['nullable', 'string', 'max:128'],
             'config.shortcuts.*.target' => ['nullable', Rule::in(array_keys(self::TARGETS))],
             'config.shortcuts.*.resource' => ['nullable', 'string', 'max:128'],
@@ -169,8 +171,8 @@ class MiniHomeSettings
                 throw ValidationException::withMessages(['data' => $message]);
             }
         };
-        $invalid($enabled('shortcuts')->count() !== 4, '首页快捷入口必须启用4个。');
-        $invalid($enabled('menus')->isEmpty(), '请至少启用一个照片菜单。');
+        $invalid($enabled('shortcuts')->isEmpty(), '请至少启用一个快捷入口。');
+        // 全部菜单由前台固定保留，不要求管理员额外配置。
         foreach (['shortcuts', 'menus', 'notices'] as $key) {
             foreach ($enabled($key) as $row) {
                 $invalid(blank($row['title'] ?? null), '启用项目必须填写名称。');
@@ -189,10 +191,10 @@ class MiniHomeSettings
         foreach (['banners', 'shortcuts'] as $key) {
             foreach ($enabled($key) as $row) {
                 if ($key === 'banners' && blank($row['target'] ?? null)) {
-                    $invalid(filled($row['resource'] ?? null), '不跳转的轮播不能保留关联目标。');
+                    $invalid(filled(($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null)), '不跳转的轮播不能保留关联目标。');
                     continue;
                 }
-                $invalid(! app(MiniHomepage::class)->target($row['target'] ?? '', $row['resource'] ?? null), '请选择有效的内部目标；图片填UUID，专题填已有专题标识。');
+                $invalid(! app(MiniHomepage::class)->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null)), '请选择有效去向；外部网页必须使用有效的HTTPS域名地址。');
             }
         }
         $slugs = $enabled('topics')->pluck('slug');

@@ -2,6 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\LoadsMiniPhotoChoices;
+use App\Services\MiniAdminPhotoChoices;
+
 use App\Filament\Concerns\LoadsMiniPreviewPages;
 
 use App\Services\MiniRecommendationSettings as ListConfig;
@@ -24,6 +27,7 @@ use UnitEnum;
 class MiniRecommendationSettings extends Page
 {
     use LoadsMiniPreviewPages;
+    use LoadsMiniPhotoChoices;
 
     protected const PREVIEW_SCOPE = 'recommendations';
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQueueList;
@@ -110,6 +114,7 @@ class MiniRecommendationSettings extends Page
                 ->options(fn () => app(ListConfig::class)->choices($key))
                 ->getSearchResultsUsing(fn (string $search) => app(ListConfig::class)->choices($key, $search))
                 ->getOptionLabelUsing(fn ($value) => $value ? app(ListConfig::class)->label($key, (string) $value) ?? '已失效，请移除' : null)];
+            if ($key === 'gallery') $fields[0] = MiniAdminPhotoChoices::field(Select::make('id')->label('公开图片')->required());
             if ($key !== 'gallery') {
                 $fields[] = TextInput::make('x')->label('封面横向焦点（0—100%）')->numeric()->rules(['integer'])->minValue(0)->maxValue(100)->default(50)->required();
                 $fields[] = TextInput::make('y')->label('封面纵向焦点（0—100%）')->numeric()->rules(['integer'])->minValue(0)->maxValue(100)->default(50)->required();

@@ -418,3 +418,9 @@ test('请求重试途中切换服务不能把旧令牌发往新地址',async()=>
  await new Promise(resolve=>setTimeout(resolve,300));
  try {assert.equal(e.calls.length,1);assert.equal(failure?.code,'ENV_CHANGED');assert.equal(e.storage.get('mini_token'),'old-token');} finally {request.abort();}
 });
+
+test('公开配置外链入口打开专用网页承载页，参数保持编码',()=>{
+ let page;const routes=[];compile('../pages/home/index.ts',{Page:value=>page=value,require:()=>({}),wx:{navigateTo:value=>routes.push(value.url)}});
+ page.openTarget({currentTarget:{dataset:{target:{page:'WEB',url:'https://example.com/path?a=1&b=2'}}}});
+ assert.deepEqual(routes,['/pages/web/index?url='+encodeURIComponent('https://example.com/path?a=1&b=2')]);
+});

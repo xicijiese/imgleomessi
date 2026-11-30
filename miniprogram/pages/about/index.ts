@@ -40,8 +40,7 @@ Page({
             try {
                 const info = await this._infoRequest.promise;
                 if (!this._active || ticket !== this._ticket) return;
-                if (!info || !['lead','background','collect','details','community','copyright','operator','email','wechat'].every(key => typeof info[key as keyof SiteInfo] === 'string' && info[key as keyof SiteInfo]?.trim())) throw new Error('说明无效');
-                if (section === 'recruit' && (!info.recruit_intro?.trim() || !info.recruit_conditions?.trim())) throw new Error('招募说明未就绪');
+                if (!info || !['lead','background','collect','details','community','copyright','operator','email','wechat'].every(key => typeof info[key as keyof SiteInfo] === 'string')) throw new Error('说明无效');
                 this.setData({ info, loading: false });
             } catch { if (this._active && ticket === this._ticket) this.setData({ loading: false, error: '站点说明暂时未能读取，请稍后重试。' }); }
             return;

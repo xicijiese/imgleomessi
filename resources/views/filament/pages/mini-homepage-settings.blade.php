@@ -40,9 +40,9 @@
                     @if($previewData['banners'])
                         <img style="object-position:{{ $previewData['banners'][0]['focal']['x'] ?? 50 }}% {{ $previewData['banners'][0]['focal']['y'] ?? 50 }}%" class="mini-preview-hero" src="{{ $previewData['banners'][0]['image_url'] }}" alt="{{ $previewData['banners'][0]['title'] }}" />
                     @endif
-                    <div class="mini-preview-shortcuts">
+                    <div class="mini-preview-shortcuts" style="flex-wrap:wrap">
                         @foreach($previewData['shortcuts'] as $item)
-                            <div><span>{{ $previewIcon($shortcutIcons[($item['target']['page'] === 'M25' && ($item['target']['section'] ?? null) === 'recruit') ? 'recruit' : $item['target']['page']] ?? 'info') }}</span>{{ $item['title'] }}</div>
+                            <div style="flex:0 0 {{ count($previewData['shortcuts']) <= 5 ? 100 / max(1, count($previewData['shortcuts'])) : 25 }}%;margin-bottom:12px"><span>{{ $previewIcon($shortcutIcons[($item['target']['page'] === 'M25' && ($item['target']['section'] ?? null) === 'recruit') ? 'recruit' : $item['target']['page']] ?? 'info') }}</span>{{ $item['title'] }}</div>
                         @endforeach
                     </div>
                     @if($previewData['notices'])<div class="mini-preview-notice">{{ $previewIcon('bell') }} {{ $previewData['notices'][0]['title'] }}　›</div>@endif

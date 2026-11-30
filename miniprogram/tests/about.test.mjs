@@ -47,3 +47,9 @@ test('后台公开说明显示完整字段，切换分区不采纳旧联系结�
 test('说明缺字段必须报错，重试后采用真实公开内容而非旧联系地址',async()=>{
  const e=setup();e.page.data.section='contact';let work=e.page.load();e.pending[0].resolve({email:'partial@example.invalid'});await work;assert.equal(e.page.data.info,null);assert.ok(e.page.data.error);work=e.page.load();const info=Object.fromEntries(['lead','background','collect','details','community','copyright','operator','email','wechat'].map(k=>[k,'说明 '+k]));e.pending[1].resolve(info);await work;assert.equal(e.page.data.error,'');assert.equal(e.page.data.info.email,info.email);
 });
+
+test('后台留空的联系方式正常读取，不恢复默认值或报资料无效',async()=>{
+ const e=setup();e.page.data.section='contact';const work=e.page.load();
+ const info=Object.fromEntries(['lead','background','collect','details','community','copyright','operator','email','wechat'].map(key=>[key,'']));
+ e.pending[0].resolve(info);await work;assert.equal(e.page.data.error,'');assert.equal(e.page.data.info.email,'');assert.equal(e.page.data.info.wechat,'');
+});

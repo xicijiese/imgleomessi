@@ -379,3 +379,11 @@
 .tabbar button { height: 82rpx; gap: 0; line-height: 1.4; overflow: visible; }
 .tab-icon { width: 42rpx; height: 42rpx; margin-bottom: 8rpx; flex-shrink: 0; }
 .notice-icon { width: 26rpx; height: 26rpx; flex-shrink: 0; }
+
+/* 多个入口换行；3—5个入口保持均匀单行。 */
+.shortcuts { display:flex; flex-wrap:wrap; gap:16rpx 0; }
+.shortcuts .shortcut { flex:0 0 25%; min-width:0; }
+.shortcuts-one-row .shortcut { flex:1 1 0; }
+.shortcut-label { white-space:normal; overflow-wrap:anywhere; }
+
+.shortcuts .shortcut { height:auto; min-height:148rpx; padding-bottom:12rpx; }

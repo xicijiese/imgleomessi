@@ -42,7 +42,7 @@ class MiniSiteInfo
         abort_unless($row && (int) $row->schema_version === 1, 503, '站点说明暂不可用。');
         try {
             $payload = json_decode($row->payload, true, flags: JSON_THROW_ON_ERROR);
-            // 老发布版没有招募字段时沿用本次内置内容，其余必需字段仍严格校验。
+            // 仅兼容旧版缺少的招募字段；显式留空不回填公开联系方式。
             return $this->validate(array_replace(array_intersect_key($this->defaults(), array_flip(['recruit_intro', 'recruit_conditions'])), $payload));
         }
         catch (\Throwable) { abort(503, '站点说明暂不可用，请稍后重试。'); }
@@ -81,8 +81,13 @@ class MiniSiteInfo
     private function validate(array $input): array
     {
         $rules = [];
-        foreach (array_keys($this->defaults()) as $key) $rules[$key] = ['required', 'string', 'max:'.(in_array($key, ['operator','email','wechat']) ? 255 : 5000), 'not_regex:/\x00/'];
+        foreach (array_keys($this->defaults()) as $key) $rules[$key] = ['present', 'nullable', 'string', 'max:'.(in_array($key, ['operator','email','wechat']) ? 255 : 5000), 'not_regex:/\x00/'];
         $rules['email'][] = 'email';
-        return Validator::make($input, $rules)->validate();
+        $clean = Validator::make($input, $rules, [
+            'present' => '说明字段缺失，请重新读取后再保存。',
+            'string' => '说明内容必须是文字。', 'max' => '说明内容过长，请缩短后再保存。',
+            'not_regex' => '说明内容包含不支持的字符。', 'email.email' => '公开联系邮箱格式不正确。',
+        ])->validate();
+        return array_map(fn ($value) => trim((string) $value), $clean);
     }
 }

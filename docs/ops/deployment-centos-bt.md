@@ -1,3 +1,127 @@
+## 2026-11-30：七项后台反馈修复增量更新（优先执行本节）
+
+本节适用于1.257节七项修复，覆盖下方11月29日初次部署中的迁移/依赖步骤。本轮没有新数据库迁移、Composer或npm依赖变化；保留生产.env、APP_KEY、微信/COS配置和已填写运营内容，不导入本地数据库、不重新初始化配置。实际发布仍须GitHub→现有生产目录/www/wwwroot/img.leomessi.cn，不新建站点。
+
+### 1. 本机PowerShell：暂存明确文件，再提交推送
+
+已生成本机清单`.scratch/artifacts/mini-admin-feedback-release-files-20261130.txt`，共34个文件，包含本节教程、代码/测试/主文档，不包含插件chajian、ZIP、私有配置/数据库、截图或构建产物；清单自身不提交。只适用于本轮工作区。以下教程不是agent已执行提交推送的记录。
+
+```powershell
+Set-Location F:\cursor\messiimage
+if ((git branch --show-current).Trim() -ne 'main') { throw '当前不是main，请停止。' }
+if (@(git diff --cached --name-only).Count -gt 0) { throw '暂存区已有其他内容，请先核查，避免混入本次提交。' }
+git add --pathspec-from-file=.scratch/artifacts/mini-admin-feedback-release-files-20261130.txt
+if ($LASTEXITCODE -ne 0) { throw '暂存失败，请停止。' }
+git diff --cached --check
+if ($LASTEXITCODE -ne 0) { throw '差异检查失败，请停止。' }
+git diff --cached --stat
+git diff --cached --name-only
+```
+
+核对只有清单34个文件后执行：
+
+```powershell
+git commit -m "修复小程序配置选图预览与首页运营规则"
+if ($LASTEXITCODE -ne 0) { throw '提交失败，请停止。' }
+git push origin main
+if ($LASTEXITCODE -ne 0) { throw '推送失败，请停止，不要强制推送。' }
+git rev-parse HEAD
+```
+
+### 2. 宝塔终端：检查版本
+
+```bash
+cd /www/wwwroot/img.leomessi.cn
+git branch --show-current
+git status --short
+git fetch origin
+git log --oneline HEAD..origin/main
+git diff --stat HEAD..origin/main
+git rev-parse origin/main
+```
+
+远端提交号须与本机一致，最新提交标题应为本节提交标题。既有未跟踪.deploy-backups/.well-known/public/.user.ini等保留；已跟踪文件如有本地修改先核查，不reset --hard、不clean。
+
+### 3. 宝塔终端：备份、更新和构建
+
+整块执行；括号内任一步失败自动停止。维护后如出错，不直接执行artisan up，先排除失败步骤。脚本不执行数据库迁移、不修改.env或运营配置。
+
+```bash
+(
+    set -e
+    cd /www/wwwroot/img.leomessi.cn
+    PHP_BIN=/www/server/php/83/bin/php
+    test -x "$PHP_BIN"
+    export PATH="/www/server/php/83/bin:$PATH"
+
+    if [ "$(git branch --show-current)" != "main" ]; then
+        echo "当前不是main，已停止。"
+        exit 1
+    fi
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+        echo "服务器存在已跟踪文件的本地修改，已停止，未覆盖。"
+        exit 1
+    fi
+    if [ -f public/hot ]; then
+        echo "发现public/hot开发模式文件，已停止，请先核查。"
+        exit 1
+    fi
+
+    DEPLOY_TARGET=$(git rev-parse origin/main)
+    DEPLOY_PREVIOUS=$(git rev-parse HEAD)
+    if [ "$(git log -1 --format=%s "$DEPLOY_TARGET")" != "修复小程序配置选图预览与首页运营规则" ]; then
+        echo "远端最新提交与本次更新不符，已停止。"
+        exit 1
+    fi
+    if [ "$DEPLOY_PREVIOUS" != "$DEPLOY_TARGET" ]; then
+        DEPLOY_STAMP=$(date +%Y%m%d-%H%M%S)
+        DEPLOY_BACKUP="/www/backup/img-leomessi-releases/mini-admin-feedback-$DEPLOY_STAMP"
+        install -d -m 700 "$DEPLOY_BACKUP"
+        printf '%s\n' "$DEPLOY_PREVIOUS" > "$DEPLOY_BACKUP/previous-commit.txt"
+        printf '%s\n' "$DEPLOY_TARGET" > "$DEPLOY_BACKUP/target-commit.txt"
+        git archive --format=tar.gz --output="$DEPLOY_BACKUP/tracked-code.tar.gz" HEAD
+        tar -czf "$DEPLOY_BACKUP/public-build.tar.gz" public/build
+        printf '备份目录：%s\n' "$DEPLOY_BACKUP"
+        ls -lh "$DEPLOY_BACKUP"
+        "$PHP_BIN" artisan down --retry=60
+        git merge --ff-only "$DEPLOY_TARGET"
+    else
+        echo "代码已是本次提交，继续完成构建及缓存刷新。"
+        "$PHP_BIN" artisan down --retry=60
+    fi
+    test "$(git rev-parse HEAD)" = "$DEPLOY_TARGET"
+    npm ci --include=dev
+    npm run build
+
+    "$PHP_BIN" -r '
+    $m=json_decode(file_get_contents("public/build/manifest.json"),true,512,JSON_THROW_ON_ERROR);
+    $f=$m["resources/css/admin-layout.css"]["file"]??null;
+    if(!$f || !is_file("public/build/".$f)){fwrite(STDERR,"后台样式构建检查失败\n");exit(1);}
+    echo "后台样式构建检查通过".PHP_EOL;
+    '
+
+    "$PHP_BIN" artisan view:clear
+    "$PHP_BIN" artisan view:cache
+    chown -R www:www public/build storage/framework/views
+    "$PHP_BIN" artisan queue:restart
+    if [ -x /etc/init.d/php-fpm-83 ]; then
+        /etc/init.d/php-fpm-83 reload
+    fi
+    "$PHP_BIN" artisan up
+    git log -1 --oneline
+)
+```
+
+queue:restart通知队列在当前任务完成后退出，由现有Supervisor重新拉起，不需要手动停止Supervisor。若已拉取但构建失败，修复原因后可重新执行整块；同版本会继续构建和刷新缓存，不跳过未完成步骤。存在宝塔php-fpm-83服务脚本时执行平滑重载，使PHP新代码生效。生产不运行PHPUnit或本机验收脚本。
+
+### 4. 更新小程序包，再发布新增配置
+
+- 微信开发者工具打开F:\cursor\messiimage\miniprogram，AppID沿用wxdfd75fd9e4c18439。重新编译检查，再使用“上传”；填写本次版本号及七项修复说明。
+- 微信公众平台版本管理中，把本次上传的开发版本设为体验版，使用新体验版二维码进入。工具“预览”属于develop，本项目会继续使用本地8017/8018；trial/release才固定使用https://img.leomessi.cn。不要把旧的本机预览二维码当作生产体验版。
+- 先确认新版体验包，再在小程序管理中发布本轮配置。旧包M25仍会拒绝空联系方式，且没有新外链承载页、多入口布局；不要先发布空联系方式/启用外链再继续使用旧包判断结果。
+- 外部网页需在微信开发设置的业务域名中配置实际目标域名；这是web-view业务域名，不是仅添加API的request合法域名。按平台要求下载校验文件，原名上传到网站运行目录public中；当前站为/www/wwwroot/img.leomessi.cn/public/。其它外部域名需在对应网站放置校验文件，不能把校验文件全部放在本项目网站冒充验证。平台验证成功后再启用对应外链，本轮不宣称任何域名已获放行。
+- 后台Ctrl+F5核对选图缩略图/右侧跟随、轮播折叠排序、入口数量及分组分类；新版体验包核对空字段隐藏、多个入口、全部固定最右且默认最新照片、已配置外链实际打开。已有运营内容保留，不需要恢复默认或重新填写全部设置。
+
 ## 2026-11-29：现有WEB通过GitHub更新并交付小程序体验版（当前执行教程）
 
 本节覆盖下方旧“20页、独立站、游客保存、开启邮件”等历史计划。生产网站和后台继续使用 https://img.leomessi.cn 与 https://img.leomessi.cn/admin；生产根目录是 `/www/wwwroot/img.leomessi.cn`，Nginx运行目录保持该目录下的 `public`。不新建网站或后台。代码经 `git@github.com:xicijiese/imgleomessi.git` 的 `main` 同步；本教程写好不代表已提交、推送、迁移或上传体验版。

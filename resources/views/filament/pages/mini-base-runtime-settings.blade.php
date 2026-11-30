@@ -57,8 +57,10 @@
             </div>
             <div x-show="panel === 'info'" x-cloak>
                 @foreach ($infoLabels as $field => $label)
-                    <h3 class="mini-settings-preview-title">{{ $label }}</h3>
-                    <p class="mini-settings-document-body">{{ $info[$field] ?? '' }}</p>
+                    @if(filled($info[$field] ?? null))
+                        <h3 class="mini-settings-preview-title">{{ $label }}</h3>
+                        <p class="mini-settings-document-body">{{ $info[$field] }}</p>
+                    @endif
                 @endforeach
             </div>
             <div x-show="panel === 'agreements'" x-cloak>

@@ -25,6 +25,45 @@ class MiniHomepage
             ->where(fn (Builder $query) => $query->whereNull('parent_id')->orWhereHas('parent', fn (Builder $parent) => $parent->where('visibility', 'public')))->find($id);
     }
 
+    public function menuCategoryLabel(int $id): ?string
+    {
+        $category = $this->category($id);
+        if (! $category) return null;
+        $names = []; $seen = [];
+        while ($category && ! isset($seen[$category->id])) {
+            $seen[$category->id] = true;
+            array_unshift($names, $category->name);
+            $category = $category->parent;
+        }
+        return implode(' / ', $names);
+    }
+
+    public function menuCategoryChoices(): array
+    {
+        $categories = Category::query()->where('visibility', 'public')->orderBy('sort_order')->orderBy('id')->get();
+        $children = $categories->groupBy(fn ($category) => $category->parent_id ?: 0);
+        $roots = ($children[0] ?? collect())->sortBy(fn ($category) => array_search($category->slug, array_keys(Category::ROOT_CATEGORIES), true) === false
+            ? PHP_INT_MAX : array_search($category->slug, array_keys(Category::ROOT_CATEGORIES), true));
+        $options = [];
+        $walk = function ($parent, string $prefix, array $seen = []) use (&$walk, &$options, $children): void {
+            if (isset($seen[$parent->id])) return;
+            $seen[$parent->id] = true;
+            $items = ($children[$parent->id] ?? collect())->sort(fn ($a, $b) => ($a->sort_order <=> $b->sort_order) ?: strnatcasecmp($a->name, $b->name) ?: ($a->id <=> $b->id));
+            foreach ($items as $item) {
+                $path = $prefix.' / '.$item->name;
+                $options[$item->id] = $path;
+                $walk($item, $path, $seen);
+            }
+        };
+        $groups = [];
+        foreach ($roots as $root) {
+            $options = [];
+            $walk($root, $root->name);
+            if ($options) $groups[$root->name] = $options;
+        }
+        return $groups;
+    }
+
     public function topics(): array
     {
         return collect(Setting::value('home', 'topic_module', [])['items'] ?? [])
@@ -38,8 +77,22 @@ class MiniHomepage
         return $this->topics()[$slug] ?? null;
     }
 
+    private function externalUrl(?string $url): bool
+    {
+        if (! $url || strlen($url) > 2048 || ! filter_var($url, FILTER_VALIDATE_URL)) return false;
+        $parts = parse_url($url);
+        $host = strtolower($parts['host'] ?? '');
+        return ($parts['scheme'] ?? '') === 'https'
+            && ! isset($parts['user']) && ! isset($parts['pass']) && ! isset($parts['port'])
+            && str_contains($host, '.') && ! filter_var($host, FILTER_VALIDATE_IP)
+            && ! str_contains($url, chr(92)) && ! preg_match('/\s/', $url);
+    }
+
     public function target(string $page, ?string $resource = null): ?array
     {
+        if ($page === 'WEB') {
+            return $this->externalUrl($resource) ? ['page' => 'WEB', 'url' => $resource] : null;
+        }
         if ($page === 'M06') {
             $photo = $this->publicPhotos()->where('uuid', $resource)->first();
 
@@ -62,8 +115,10 @@ class MiniHomepage
         $display = $config['display'] ?? $this->settings->defaults()['display'];
         $enabled = fn (string $key) => collect($config[$key])->where('enabled', true)->values();
         $menus = $enabled('menus')->filter(fn ($row) => empty($row['category_id']) || $this->category((int) $row['category_id']))
-            ->map(fn ($row) => ['title' => $row['title'], 'category_id' => (int) ($row['category_id'] ?? 0)])->values();
-        $categoryId ??= $menus->first()['category_id'] ?? 0;
+            ->filter(fn ($row) => ! empty($row['category_id']))
+            ->map(fn ($row) => ['title' => $row['title'], 'category_id' => (int) $row['category_id']])->values();
+        $menus->push(['title' => '全部', 'category_id' => 0]);
+        $categoryId ??= 0;
         if (! $menus->contains('category_id', $categoryId) && ! ($menus->isEmpty() && $categoryId === 0)) {
             throw ValidationException::withMessages(['category_id' => '照片菜单已变更，请刷新首页。']);
         }
@@ -92,7 +147,7 @@ class MiniHomepage
             'carousel' => ['autoplay' => (bool) $display['autoplay'], 'interval' => (int) $display['interval']],
             'banners' => $enabled('banners')->filter(fn ($row) => (blank($row['start'] ?? null) || $row['start'] <= $now) && (blank($row['end'] ?? null) || $row['end'] > $now))->map(function ($row) {
                 $photo = $this->publicPhotos()->find($row['photo_id'] ?? 0);
-                $target = $this->target($row['target'] ?? '', $row['resource'] ?? null);
+                $target = $this->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null));
                 $image = filled($row['image_key'] ?? null)
                     ? $this->absolute(app(MiniBannerMedia::class)->url($row['image_key']))
                     : ($photo ? $this->absolute(PublicMediaUrl::display($photo)) : null);
@@ -102,7 +157,7 @@ class MiniHomepage
                 return array_filter(['focal' => ['x' => (int) ($row['x'] ?? 50), 'y' => (int) ($row['y'] ?? 50)], 'title' => ($row['title'] ?? null) ?: ($photo?->title ?? ''), 'image_url' => $image, 'fallback_url' => $this->fallback($image), 'target' => $target], fn ($value) => $value !== null);
             })->filter()->values()->all(),
             'shortcuts' => $enabled('shortcuts')->map(function ($row) {
-                $target = $this->target($row['target'] ?? '', $row['resource'] ?? null);
+                $target = $this->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null));
 
                 return $target ? ['title' => $row['title'], 'target' => $target] : null;
             })->filter()->values()->all(),

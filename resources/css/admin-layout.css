@@ -960,3 +960,10 @@
 .mini-settings-preview-nav button[aria-pressed='true'] { background: var(--primary-50); color: var(--primary-700); font-weight: 600; }
 .dark .mini-settings-preview-nav button[aria-pressed='true'] { background: var(--gray-800); color: var(--primary-400); }
 .mini-settings-preview-nav button:focus-visible { outline: 2px solid var(--primary-500); outline-offset: 2px; }
+/* 公开图片选择器同时展示缩略图与标题，选中项也保留缩略图。 */
+.mini-photo-option{display:flex;align-items:center;gap:10px;min-width:0;white-space:normal;line-height:1.5}
+.mini-photo-option img{display:block;width:44px;height:36px;flex:none;object-fit:cover;border-radius:5px}
+.mini-photo-option small{opacity:.65;font-size:11px}
+.mini-photo-missing{font-size:11px;opacity:.65;width:44px;flex:none}
+
+.mini-settings-page .mini-preview-shortcuts{gap:12px 0}

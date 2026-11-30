@@ -188,6 +188,7 @@ Page({
     openTarget(event: WechatMiniprogram.TouchEvent) {
         const target = event.currentTarget.dataset.target as Target | undefined;
         if (!target) return;
+        if (target.page === 'WEB' && target.url) { wx.navigateTo({ url: '/pages/web/index?url=' + encodeURIComponent(target.url) }); return; }
         if (target?.page === 'M09') { wx.navigateTo({ url: '/pages/login/index' }); return; }
         if (target?.page === 'M05') { wx.navigateTo({ url: '/pages/me/index' }); return; }
         if (target?.page === 'M10') { wx.navigateTo({ url: '/pages/bind/index' }); return; }
