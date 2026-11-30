@@ -102,13 +102,30 @@ class MiniAgreements
             'versions.*.id' => ['required', 'integer', 'min:1', 'distinct'],
             'versions.*.revision' => ['required', 'integer', 'min:0'],
             'versions.*.sha256' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/']])->validate()['versions'];
-        DB::transaction(function () use ($actor, $data, $reviewed): void {
+        $this->publishVersions($actor, $data, $reviewed);
+    }
+
+    public function publishVersion(User $actor, string $type, array $input, bool $reviewed = false): void
+    {
+        abort_unless(in_array($type, ['terms', 'privacy'], true), 404);
+        $data = Validator::make($input, ['id' => ['required', 'integer', 'min:1'],
+            'revision' => ['required', 'integer', 'min:0'], 'sha256' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/']])->validate();
+        $this->publishVersions($actor, [$data], $reviewed, $type);
+    }
+
+    private function publishVersions(User $actor, array $data, bool $reviewed, ?string $type = null): void
+    {
+        DB::transaction(function () use ($actor, $data, $reviewed, $type): void {
             $admin = $this->administrator($actor);
-            abort_unless($reviewed, 422, '请先人工核对两份完整文本。');
-            // 两类正文成对发布；统一锁序，避免发布中间态暴露给读者。
+            abort_unless($reviewed, 422, $type === null ? '请先人工核对两份完整文本。' : '请先人工核对这份完整文本。');
+            // 统一锁序，独立发布与既有成对发布共用历史及并发保护。
             $rows = DB::table('mini_agreement_versions')->where('channel', 'mini')->orderBy('id')->lockForUpdate()->get();
             $selected = $rows->whereIn('id', array_column($data, 'id'))->values();
-            abort_unless($selected->count() === 2 && $selected->pluck('type')->sort()->values()->all() === ['privacy', 'terms'], 409, '请选择用户协议和隐私政策各一个版本。');
+            if ($type === null) {
+                abort_unless($selected->count() === 2 && $selected->pluck('type')->sort()->values()->all() === ['privacy', 'terms'], 409, '请选择用户协议和隐私政策各一个版本。');
+            } else {
+                abort_unless($selected->count() === 1 && $selected->first()->type === $type, 409, '协议类型或草稿已变化，请重新读取。');
+            }
             foreach ($selected as $row) {
                 abort_if($row->published_at !== null, 409, '已发布版本不能再次发布或覆盖，请新建版本。');
                 $review = collect($data)->firstWhere('id', $row->id);

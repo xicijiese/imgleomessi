@@ -14,9 +14,9 @@ export function localPreviewImage(url: string): Promise<string | null> {
     if (
         wx.getAccountInfoSync().miniProgram.envVersion !== 'develop' ||
         !origin.startsWith('http://') ||
-        !url.startsWith(origin + '/storage/photos/derived/') ||
-        !/^[-a-zA-Z0-9]+\/(display|thumbnail)\.(webp|avif|jpg|png)$/.test(
-            url.slice((origin + '/storage/photos/derived/').length),
+        !url.startsWith(origin + '/storage/') ||
+        !/^(photos\/derived\/[-a-zA-Z0-9]+\/(display|thumbnail)\.(webp|avif|jpg|png)|settings\/mini-shortcuts\/[0-9a-f-]{36}\.webp)$/.test(
+            url.slice((origin + '/storage/').length),
         )
     ) return Promise.resolve(null);
 

@@ -159,7 +159,8 @@ class MiniHomepage
             'shortcuts' => $enabled('shortcuts')->map(function ($row) {
                 $target = $this->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null));
 
-                return $target ? ['title' => $row['title'], 'target' => $target] : null;
+                return $target ? ['title' => $row['title'], 'target' => $target,
+                    'icon_url' => $this->absolute(app(MiniBannerMedia::class)->url($row['icon_key'] ?? null))] : null;
             })->filter()->values()->all(),
             'notices' => $enabled('notices')->filter(fn ($row) => (blank($row['start'] ?? null) || str_replace('T', ' ', $row['start']) <= $now) && (blank($row['end'] ?? null) || str_replace('T', ' ', $row['end']) > $now))
                 ->map(fn ($row) => ['title' => $row['title'], 'body' => $row['body']])->values()->all(),

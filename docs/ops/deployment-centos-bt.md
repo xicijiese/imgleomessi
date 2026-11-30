@@ -1,3 +1,123 @@
+## 2026-11-30本次发布操作：协议独立管理＋快捷入口上传图标
+
+本节为本轮实际工作区的可复制教程，覆盖下方旧清单/旧成对发布步骤。本机已生成21文件清单.scratch/artifacts/mini-agreements-icons-release-20261130.txt并通过git add --dry-run预检；未实际暂存/提交/推送。只包含本轮业务、回归和现有主文档，排除chajian、ZIP、.env、数据库和本机产物，清单自身不提交。部署前复制备份浏览器未保存的正文，代码更新后重新打开后台。
+
+### 本机PowerShell：暂存
+
+```powershell
+Set-Location F:\cursor\messiimage
+if ((git branch --show-current).Trim() -ne 'main') { throw '当前不是main，已停止。' }
+if (@(git diff --cached --name-only).Count -gt 0) { throw '暂存区已有内容，请先核对，避免混入其他改动。' }
+
+git add --pathspec-from-file=.scratch/artifacts/mini-agreements-icons-release-20261130.txt
+if ($LASTEXITCODE -ne 0) { throw '暂存失败，已停止。' }
+
+git diff --cached --check
+if ($LASTEXITCODE -ne 0) { throw '差异检查失败，已停止。' }
+git diff --cached --stat
+git diff --cached --name-only
+```
+
+输出应为清单内21个文件，核对后执行：
+
+```powershell
+git commit -m "修复协议独立发布并支持快捷入口自定义图标"
+if ($LASTEXITCODE -ne 0) { throw '提交失败，已停止。' }
+
+git push origin main
+if ($LASTEXITCODE -ne 0) { throw '推送失败，已停止，不要强制推送。' }
+
+git rev-parse HEAD
+```
+
+### 宝塔服务器终端：增量更新
+
+这次没有依赖、迁移或WEB构建源变化，不运行migrate/composer install/npm ci/npm run build。下面保留已有未跟踪的宝塔/验证文件，沿用生产.env和数据库；先备份再短暂维护更新。若报错自动停止；若已经进入维护而失败，先排错，不继续上传或直接放开维护。
+
+```bash
+(
+    set -euo pipefail
+    cd /www/wwwroot/img.leomessi.cn
+
+    PHP_BIN=/www/server/php/83/bin/php
+    test -x "$PHP_BIN"
+    test -x /etc/init.d/php-fpm-83
+    command -v runuser >/dev/null
+
+    if [ "$(git branch --show-current)" != main ]; then
+        echo "服务器当前不是main，已停止。"
+        exit 1
+    fi
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+        echo "服务器存在已跟踪文件的修改，已停止，未覆盖。"
+        exit 1
+    fi
+
+    git fetch origin
+    git merge-base --is-ancestor HEAD origin/main
+    git log --oneline HEAD..origin/main
+
+    if [ -n "$(git diff --name-only HEAD..origin/main -- composer.json composer.lock package.json package-lock.json database/migrations)" ]; then
+        echo "远端包含额外依赖或迁移变更，不适用本次增量教程，已停止。"
+        exit 1
+    fi
+
+    DEPLOY_STAMP=$(date +%Y%m%d-%H%M%S)
+    DEPLOY_BACKUP=/www/backup/img-leomessi-releases/$DEPLOY_STAMP
+    install -d -m 700 "$DEPLOY_BACKUP"
+    git rev-parse HEAD > "$DEPLOY_BACKUP/previous-commit.txt"
+    git archive --format=tar.gz --output="$DEPLOY_BACKUP/code-before.tar.gz" HEAD
+    cp -p .env "$DEPLOY_BACKUP/production.env"
+    chmod 600 "$DEPLOY_BACKUP/production.env"
+    printf '本次备份目录：%s\n' "$DEPLOY_BACKUP"
+
+    runuser -u www -- "$PHP_BIN" artisan down --retry=60
+    git merge --ff-only origin/main
+    runuser -u www -- "$PHP_BIN" artisan view:clear
+    runuser -u www -- "$PHP_BIN" artisan queue:restart
+    /etc/init.d/php-fpm-83 reload
+    runuser -u www -- "$PHP_BIN" artisan up
+
+    curl -fsS --connect-timeout 8 --max-time 20 \
+        https://img.leomessi.cn/api/mini/v1/home -o /dev/null
+    git rev-parse HEAD
+    echo "服务器更新及首页接口检查完成。"
+)
+```
+
+最后提交号应与本机一致。队列queue:restart为平滑重启信号，Supervisor继续管理，不需要手动停止已有进程。PHP-FPM reload使代码缓存刷新。若本机提交与远端含额外迁移/依赖，脚本在维护前停止，不默默套用此教程。
+
+### 生产后台与微信原生包
+
+浏览器打开https://img.leomessi.cn/admin并强制刷新；不要操作localhost:8017当作生产。协议与隐私两页签分别核对并发布，两类均有效后体验版才可注册/确认协议；本机数据库不导入。保存不再清本页核对，修改内容/日期/版本才取消核对；已发布版本只读保留，主动另建新版本才清新版本号。首页配置→快捷入口，每项可上传可选图标；保存/发布首页配置。旧运营内容和文件保留。
+
+微信开发者工具打开F:\cursor\messiimage\miniprogram，重新编译，上传版本1.0.1（如已占用按实际递增），备注“协议后台独立发布、快捷入口自定义圆形图标”；公众平台版本管理把这次新上传设体验版。使用体验版二维码，不用本机预览二维码判断生产效果。旧客户端不会显示新增图标，需新体验包。最后只针对本轮检查登录、保存核对/发布版本显示及自定义圆形贴边图标；不要重复全部已通过真机项。
+
+
+## 2026-11-30快捷入口自定义图标增量
+
+本次A01/M01新增可选上传图标：先按既有GitHub→生产目录流程同步后端/Blade，再上传新小程序包并设体验版；然后在生产后台“首页配置→快捷入口”上传每项图标，保存/检查发布首页，重进手机复验。不能只部署后台而期待旧原生包显示自定义图标；旧包仍用默认图标，接口新增字段可兼容忽略。无依赖变化、无数据库迁移、不修改.env、不导入本机数据；管理员上传的文件通过生产现有存储链路保存，不用Git上传文件。
+
+图标JPG/PNG/WebP最大5MB/4096×4096，居中裁为512×512，手机与后台预览铺满圆形；建议素材主体铺满，素材自身的透明留白不等于控件内边距。移除恢复默认图标且保留历史版本文件。生产CDN应保持已确认微信来源servicewechat.com放行；无需为新增图标添加新的域名，实际素材仍使用现有存储/CDN。
+
+## 2026-11-30协议操作更新：独立保存与发布（当前规则）
+
+本节覆盖以下历史“成对发布”后台操作描述：小程序管理→基础与运行→协议与隐私，用户协议和隐私政策分别保存、核对、发布，不再互相阻塞。登录/注册仍需两类已发布且有效的正式正文。每份均可使用1.0.0，若该类型已存在该版本则另选新版本号；发布后保留已发布版本号及正文只读，修改时主动另建草稿。修改正文/版本/日期会取消核对，保存未改动的草稿保留本次页面核对；刷新或重新打开需核对当前文本。
+
+特别注意：http://localhost:8017/admin是本机，https://img.leomessi.cn/admin才是生产。体验版读取生产接口，必须在生产后台发布两份正式正文；不要把本机发布成功当作生产就绪。部署前将浏览器未保存正文复制备份，代码更新后重新打开页面，不在旧Livewire页面继续提交旧调用。
+
+本次业务文件：app/Filament/Pages/MiniBaseRuntimeSettings.php、app/Services/MiniAgreements.php、resources/views/filament/pages/mini-base-runtime-settings.blade.php；回归文件tests/Feature/MiniBaseRuntimeSettingsTest.php、tests/Feature/MiniAgreementManagementTest.php。只同步这组代码及现有主文档，不混入chajian或.scratch，不上传.env/数据库。无新依赖、数据库迁移或原生小程序包变化；通过既有GitHub main→生产目录流程更新后，使用PHP8.3以网站www身份清理编译视图，再在生产后台分别发布；不重新上传小程序或导入本机协议数据库。
+
+## 2026-11-30体验版图片缺失：CDN来源防盗链
+
+用户手机已显示首页公告/专题，图片仍缺失。只读对照生产同一张公开展示图：Referer为https://img.leomessi.cn/或为空时200；为https://servicewechat.com/及当前AppID的page-frame来源时403。轮播AVIF、备用WebP及专题缩略图均复现，响应头Server: SLT。不能因页面没有红色日志就排除图片请求被拒绝。
+
+腾讯云CDN控制台→域名管理→cdntu.leomessi.cn→访问控制→Referer防盗链：保留原有白名单，追加域名servicewechat.com（不带协议或页面路径），按控制台域名规则填写。保持防盗链启用，不改为允许所有来源，不修改现有空Referer策略。配置生效后重进体验版复验轮播、专题及图库图片；若CDN放行后仍403，再核查COS回源防盗链，不先盲目同时修改两层。此操作是云配置调整，无需Git拉取、数据库迁移或重新上传小程序。当前尚待用户实际修改与手机复验。
+
+## 2026-11-30体验版连接必配：服务器域名
+
+用户已确认此前未设置服务器域名。微信公众平台→开发管理→开发设置→服务器域名：request合法域名填写`https://img.leomessi.cn`；本站头像上传的uploadFile、downloadFile合法域名填写`https://img.leomessi.cn`及`https://cdntu.leomessi.cn`（生产首页实际返回的图片CDN；displayMedia展示图预览直接使用wx.downloadFile读取）。不要填写API路径、public目录或本地端口/IP。外链“业务域名”不能替代服务器request域名。若平台要求管理员扫码，由管理员本人完成；保存后完全退出体验版并重新扫码核对首页。生产首页/appearance已只读实测200，不通过重跑数据库迁移或改.env处理这项微信平台缺项。目前等待手机复验，不记为已恢复。
+
 ## 2026-11-30：七项后台反馈修复增量更新（优先执行本节）
 
 本节适用于1.257节七项修复，覆盖下方11月29日初次部署中的迁移/依赖步骤。本轮没有新数据库迁移、Composer或npm依赖变化；保留生产.env、APP_KEY、微信/COS配置和已填写运营内容，不导入本地数据库、不重新初始化配置。实际发布仍须GitHub→现有生产目录/www/wwwroot/img.leomessi.cn，不新建站点。
@@ -347,7 +467,7 @@ ls -ld storage bootstrap/cache public/storage
 
 登录 https://img.leomessi.cn/admin，在“小程序管理”中按顺序配置并使用页面的“检查并发布”，仅保存草稿不会对外生效：
 
-1. **基础与运行**：核对公开主体/邮箱/微信/关于本站；核对协议和隐私真实版本并成对发布，不能把合成测试协议发布到生产；维护开关保持预期状态。主体与联系沿用确认资料，但管理员仍需核对最终发布内容。
+1. **基础与运行**：核对公开主体/邮箱/微信/关于本站；核对协议和隐私真实版本并分别发布，确保两类都有现行正式版本，不能把合成测试协议发布到生产；维护开关保持预期状态。主体与联系沿用确认资料，但管理员仍需核对最终发布内容。
 2. **首页配置**：选择生产图库或上传运营图，配置轮播、四导航、公告、专题、最新照片Tab及数量。本站新增公告同样在现有后台管理；不复制“本地开发验证”等测试公告。
 3. **列表配置**：核对图库/相册/专题等加载数量及排序，与已确认前台一致。
 4. **分类与推荐**：从生产实际主分类选择，不用本机测试ID或不存在的相册/专题。

@@ -114,6 +114,53 @@ class MiniAgreementManagementTest extends TestCase
         $this->assertSame(0, DB::table('mini_agreement_versions')->whereNotNull('published_at')->count());
     }
 
+    public function test_single_document_update_keeps_other_published_version_and_requires_current_consent(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $reader = User::factory()->create();
+        $service = app(MiniAgreements::class);
+        $old = $this->drafts($admin);
+        $service->publishPair($admin, $this->pair($old), true);
+        $service->recordConsent($reader, ['accepted' => true, 'agreement_ids' => $old]);
+        $this->assertTrue($service->hasCurrentConsent($reader));
+        $next = $service->saveDraft($admin, ['type' => 'terms', 'version' => 'v2', 'content' => '仅隔离测试新条款',
+            'effective_on' => now('Asia/Shanghai')->toDateString()]);
+        $service->publishVersion($admin, 'terms', $this->pair([$next])[0], true);
+        $current = array_column($service->current(), 'id');
+        $this->assertEqualsCanonicalizing([$next, $old[1]], $current);
+        $this->assertFalse($service->hasCurrentConsent($reader));
+        $service->recordConsent($reader, ['accepted' => true, 'agreement_ids' => $current]);
+        $this->assertTrue($service->hasCurrentConsent($reader));
+        $this->assertDatabaseHas('mini_agreement_consents', ['user_id' => $reader->id, 'agreement_version_id' => $old[0]]);
+        $this->assertDatabaseCount('mini_agreement_versions', 3);
+    }
+
+    public function test_single_publish_rejects_wrong_type_stale_review_and_unreviewed_body(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $service = app(MiniAgreements::class);
+        $ids = $this->drafts($admin);
+        $review = $this->pair($ids)[0];
+        $this->rejects(fn () => $service->publishVersion($admin, 'privacy', $review, true), 409);
+        $this->rejects(fn () => $service->publishVersion($admin, 'terms', $review), 422);
+        $service->saveDraft($admin, ['type' => 'terms', 'version' => 'v1', 'content' => '新改动的隔离正文',
+            'effective_on' => now('Asia/Shanghai')->toDateString()], $review['id'], $review['sha256'], $review['revision']);
+        $this->rejects(fn () => $service->publishVersion($admin, 'terms', $review, true), 409);
+        $latest = $this->pair([$ids[0]])[0];
+        DB::table('mini_agreement_versions')->where('id', $ids[0])->update(['content' => '损坏的正文']);
+        $this->rejects(fn () => $service->publishVersion($admin, 'terms', $latest, true), 503);
+        $this->assertSame(0, DB::table('mini_agreement_versions')->whereNotNull('published_at')->count());
+    }
+
+    public function test_single_publish_rechecks_administrator_role(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $ids = $this->drafts($admin);
+        DB::table('users')->where('id', $admin->id)->update(['role' => 'user']);
+        $this->rejects(fn () => app(MiniAgreements::class)->publishVersion($admin, 'terms', $this->pair([$ids[0]])[0], true), 403);
+        $this->assertSame(0, DB::table('mini_agreement_versions')->whereNotNull('published_at')->count());
+    }
+
     private function drafts(User $actor, string $version = 'v1'): array
     {
         return array_map(fn ($type) => app(MiniAgreements::class)->saveDraft($actor, ['type' => $type, 'version' => $version,

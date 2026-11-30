@@ -424,3 +424,40 @@ test('公开配置外链入口打开专用网页承载页，参数保持编码',
  page.openTarget({currentTarget:{dataset:{target:{page:'WEB',url:'https://example.com/path?a=1&b=2'}}}});
  assert.deepEqual(routes,['/pages/web/index?url='+encodeURIComponent('https://example.com/path?a=1&b=2')]);
 });
+
+test('自定义入口图标加载失败只回退当前入口，不影响目标和其他入口', async () => {
+    let page; const patches = [];
+    compile('../pages/home/index.ts', { Page: value => page = value, require: () => ({ localPreviewImage: async () => null }) });
+    page.data = { visible: true, home: { shortcuts: [{ icon_url: 'https://example.invalid/icon.webp' }, { icon_url: 'other' }] } };
+    page.setData = patch => patches.push(patch);
+    await page.shortcutIconError({ currentTarget: { dataset: { index: 0, src: 'https://example.invalid/icon.webp' } } });
+    assert.equal(patches.length, 1);
+    assert.equal(patches[0]['home.shortcuts[0].icon_url'], null);
+    assert.deepEqual(Object.keys(patches[0]), ['home.shortcuts[0].icon_url']);
+    assert.equal(page.data.home.shortcuts[1].icon_url, 'other');
+});
+
+test('旧图标的迟到错误不能清空新配置图标', async () => {
+    let page, resolveImage; const patches = [];
+    compile('../pages/home/index.ts', { Page: value => page = value, require: () => ({ localPreviewImage: () => new Promise(resolve => resolveImage = resolve) }) });
+    page.data = { visible: true, home: { shortcuts: [{ icon_url: 'old' }] } };
+    page.setData = patch => patches.push(patch);
+    const pending = page.shortcutIconError({ currentTarget: { dataset: { index: 0, src: 'old' } } });
+    page.data.home.shortcuts[0].icon_url = 'new';
+    resolveImage(null); await pending;
+    assert.equal(patches.length, 0);
+});
+
+test('本机自定义图标允许受限下载，不能扩大为任意设置文件或原图', async () => {
+    const urls = [], origin = 'http://192.168.110.7:8018';
+    const { localPreviewImage } = compile('../utils/local-preview-image.ts', {
+        require: () => ({ apiOrigin: () => origin }),
+        wx: { getAccountInfoSync: () => ({ miniProgram: { envVersion: 'develop' } }), downloadFile(options) {
+            urls.push(options.url); options.success({ statusCode: 200, tempFilePath: 'wxfile://icon' }); options.complete();
+        } },
+    });
+    assert.equal(await localPreviewImage(origin + '/storage/settings/mini-shortcuts/12345678-1234-1234-1234-123456789012.webp'), 'wxfile://icon');
+    for (const path of ['/storage/settings/private.webp', '/storage/photos/originals/photo.webp', '/storage/settings/mini-shortcuts/../private.webp'])
+        assert.equal(await localPreviewImage(origin + path), null);
+    assert.equal(urls.length, 1);
+});

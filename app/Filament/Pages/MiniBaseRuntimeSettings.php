@@ -11,8 +11,6 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -45,6 +43,12 @@ class MiniBaseRuntimeSettings extends Page
 
     #[Locked]
     public array $history = [];
+
+    #[Locked]
+    public array $published = [];
+
+    #[Locked]
+    public array $reviews = [];
 
     public string $previewType = 'terms';
     public array $info = [];
@@ -123,108 +127,133 @@ class MiniBaseRuntimeSettings extends Page
         return $this->ready;
     }
 
-    public function reloadDrafts(): void
+    private function documentType(string $type): string
     {
-        if (! $this->checkReady()) {
-            return;
+        abort_unless(in_array($type, ['terms', 'privacy'], true), 404);
+
+        return $type;
+    }
+
+    private function reviewFingerprint(array $data): string
+    {
+        return hash('sha256', json_encode([$data['version'], $data['content'], $data['effective_on'] ?? null], JSON_THROW_ON_ERROR));
+    }
+
+    public function reloadDrafts(?string $type = null): void
+    {
+        if ($type !== null) $this->documentType($type);
+        if (! $this->checkReady()) return;
+        foreach ($type === null ? ['terms', 'privacy'] : [$type] as $documentType) {
+            $draft = DB::table('mini_agreement_versions')->where('channel', 'mini')->where('type', $documentType)->whereNull('published_at')->orderByDesc('id')->first();
+            $published = DB::table('mini_agreement_versions')->where('channel', 'mini')->where('type', $documentType)->whereNotNull('published_at')->orderByDesc('published_at')->orderByDesc('id')->first();
+            $this->published[$documentType] = $published ? ['version' => $published->version, 'effective_on' => $published->effective_on, 'published_at' => $published->published_at] : null;
+            $this->drafts[$documentType] = ['id' => $draft?->id, 'hash' => $draft?->content_sha256, 'revision' => $draft?->draft_revision ?? 0,
+                'published' => $draft === null && $published !== null];
+            $row = $draft ?? $published;
+            $data = ['version' => $row?->version ?? '', 'content' => $row?->content ?? '', 'effective_on' => $row?->effective_on];
+            $data['reviewed'] = ($this->reviews[$documentType] ?? null) === $this->reviewFingerprint($data);
+            $name = $documentType.'Form';
+            $this->{$name}->fill($data);
+            foreach (['version', 'content', 'effective_on', 'reviewed'] as $field) $this->resetValidation('data.'.$documentType.'.'.$field);
         }
-        $data = [];
-        $this->drafts = [];
-        foreach (['terms', 'privacy'] as $type) {
-            $draft = DB::table('mini_agreement_versions')->where('channel', 'mini')->where('type', $type)->whereNull('published_at')->orderByDesc('id')->first();
-            $published = DB::table('mini_agreement_versions')->where('channel', 'mini')->where('type', $type)->whereNotNull('published_at')->orderByDesc('published_at')->orderByDesc('id')->first();
-            $this->drafts[$type] = ['id' => $draft?->id, 'hash' => $draft?->content_sha256, 'revision' => $draft?->draft_revision ?? 0];
-            $data[$type] = ['version' => $draft?->version ?? '', 'content' => $draft?->content ?? $published?->content ?? '',
-                'effective_on' => $draft?->effective_on, 'reviewed' => false];
-        }
-        $this->form->fill($data);
         $this->history = DB::table('mini_agreement_versions')->where('channel', 'mini')->whereNotNull('published_at')->orderByDesc('published_at')->orderByDesc('id')
             ->limit(10)->get(['id', 'type', 'version', 'effective_on', 'published_at'])->map(fn ($row) => (array) $row)->all();
     }
 
-    public function startNewVersions(): void
+    public function startNewVersion(string $type): void
     {
-        $this->reloadDrafts();
-        if (! $this->ready) {
-            return;
+        $this->documentType($type);
+        if (! $this->checkReady()) return;
+        $this->reloadDrafts($type);
+        if ($this->drafts[$type]['id'] !== null) {
+            throw ValidationException::withMessages(['data.'.$type.'.version' => '已有未发布草稿，请先处理当前草稿。']);
         }
-        foreach (['terms', 'privacy'] as $type) {
-            $this->drafts[$type] = ['id' => null, 'hash' => null, 'revision' => 0];
-            $this->data[$type]['version'] = '';
-            $this->data[$type]['reviewed'] = false;
-        }
-        $this->form->fill($this->data);
+        $this->drafts[$type] = ['id' => null, 'hash' => null, 'revision' => 0, 'published' => false];
+        unset($this->reviews[$type]);
+        $this->data[$type]['version'] = '';
+        $this->data[$type]['reviewed'] = false;
+        $name = $type.'Form';
+        $this->{$name}->fill($this->data[$type]);
     }
 
-    public function save(): void
+    public function save(string $type): void
     {
-        if (! $this->checkReady()) {
-            return;
-        }
-        $this->persist(false);
-        $this->reloadDrafts();
-        Notification::make()->title('协议草稿已保存，公开文本未改变')->success()->send();
+        $this->documentType($type);
+        if (! $this->checkReady()) return;
+        $this->persist($type, false);
+        $this->reloadDrafts($type);
+        Notification::make()->title(($type === 'terms' ? '用户协议' : '隐私政策').'草稿已保存，公开文本未改变')->success()->send();
     }
 
-    public function publish(): void
+    public function publish(string $type): void
     {
-        if (! $this->checkReady()) {
-            return;
-        }
-        $this->persist(true);
-        $this->reloadDrafts();
-        Notification::make()->title('两份小程序协议已发布，历史记录保留')->success()->send();
+        $this->documentType($type);
+        if (! $this->checkReady()) return;
+        $this->persist($type, true);
+        $this->reloadDrafts($type);
+        Notification::make()->title(($type === 'terms' ? '用户协议' : '隐私政策').'已发布，历史记录保留')->success()->send();
     }
 
-    private function persist(bool $publish): void
+    private function persist(string $type, bool $publish): void
     {
-        $data = $this->form->getState();
-        if ($publish) {
-            foreach (['terms', 'privacy'] as $type) {
-                if (! ($data[$type]['reviewed'] ?? false)) {
-                    throw ValidationException::withMessages(['data.'.$type.'.reviewed' => '请人工核对这份完整文本后再发布。']);
-                }
-            }
+        $state = $this->drafts[$type];
+        if ($state['published']) {
+            throw ValidationException::withMessages(['data.'.$type.'.version' => '当前显示的是已发布版本；修改前请点击“另建版本草稿”。']);
+        }
+        $name = $type.'Form';
+        $data = $this->{$name}->getState();
+        if ($publish && ! ($data['reviewed'] ?? false)) {
+            throw ValidationException::withMessages(['data.'.$type.'.reviewed' => '请人工核对这份完整文本后再发布。']);
         }
         try {
-            DB::transaction(function () use ($data, $publish): void {
-                /** @var User $actor */ $actor = auth()->user();
+            DB::transaction(function () use ($type, $data, $state, $publish): void {
                 $service = app(MiniAgreements::class);
-                $ids = [];
-                foreach (['terms', 'privacy'] as $type) {
-                    $state = $this->drafts[$type];
-                    $ids[] = $service->saveDraft($actor, ['type' => $type, 'version' => $data[$type]['version'], 'content' => $data[$type]['content'],
-                        'effective_on' => $data[$type]['effective_on'] ?: null], $state['id'], $state['hash'], $state['revision']);
-                }
+                $id = $service->saveDraft(auth()->user(), ['type' => $type, 'version' => $data['version'], 'content' => $data['content'],
+                    'effective_on' => $data['effective_on'] ?: null], $state['id'], $state['hash'], $state['revision']);
                 if ($publish) {
-                    $review = DB::table('mini_agreement_versions')->whereIn('id', $ids)->orderBy('id')->get()->map(fn ($row) => [
-                        'id' => $row->id, 'sha256' => $row->content_sha256, 'revision' => $row->draft_revision,
-                    ])->all();
-                    $service->publishPair($actor, $review, true);
+                    $row = DB::table('mini_agreement_versions')->where('id', $id)->first();
+                    $service->publishVersion(auth()->user(), $type, ['id' => $id, 'sha256' => $row->content_sha256, 'revision' => $row->draft_revision], true);
                 }
             });
+        } catch (ValidationException $error) {
+            $messages = [];
+            foreach ($error->errors() as $field => $errors) $messages['data.'.$type.'.'.$field] = $errors;
+            throw ValidationException::withMessages($messages);
         } catch (HttpException $error) {
-            if (! in_array($error->getStatusCode(), [409, 503], true)) {
-                throw $error;
-            }
-            throw ValidationException::withMessages(['data.terms.version' => $error->getMessage()]);
+            if (! in_array($error->getStatusCode(), [409, 503], true)) throw $error;
+            throw ValidationException::withMessages(['data.'.$type.'.version' => $error->getMessage()]);
         }
+        if ($data['reviewed'] ?? false) $this->reviews[$type] = $this->reviewFingerprint($data);
+        else unset($this->reviews[$type]);
     }
 
-    public function form(Schema $schema): Schema
+    public function termsForm(Schema $schema): Schema
     {
-        $tabs = [];
-        foreach (['terms' => '用户协议', 'privacy' => '隐私政策'] as $type => $title) {
-            $reset = fn (Set $set) => $set($type.'.reviewed', false);
-            $tabs[] = Tab::make($title)->columns(2)->schema([
-                TextInput::make($type.'.version')->label('新版本号')->required()->maxLength(32)->live(onBlur: true)->afterStateUpdated($reset),
-                DatePicker::make($type.'.effective_on')->label('生效日期（北京时间）')->native()->live()->afterStateUpdated($reset)
-                    ->helperText('草稿可暂不填；发布时必须已到生效日期，不自动定时发布。'),
-                Textarea::make($type.'.content')->columnSpanFull()->label('正式全文（待人工核定）')->required()->rows(16)->maxLength(200000)->live(onBlur: true)->afterStateUpdated($reset),
-                Checkbox::make($type.'.reviewed')->columnSpanFull()->label('已人工核对运营主体、信息用途、保存期限和权利受理；勾选不代表系统合规认证'),
-            ]);
-        }
+        return $this->agreementForm($schema, 'terms');
+    }
 
-        return $schema->components([Tabs::make('协议与隐私')->tabs($tabs)])->statePath('data');
+    public function privacyForm(Schema $schema): Schema
+    {
+        return $this->agreementForm($schema, 'privacy');
+    }
+
+    private function agreementForm(Schema $schema, string $type): Schema
+    {
+        $reset = fn (Set $set) => $set('reviewed', false);
+
+        return $schema->columns(2)->components([
+            TextInput::make('version')->label(fn () => ($this->drafts[$type]['published'] ?? false) ? '已发布版本号' : '草稿版本号')->required()->maxLength(32)
+                ->regex('/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/')
+                ->validationMessages(['required' => '请填写版本号。', 'max' => '版本号最多32个字符。',
+                    'regex' => '版本号只能包含英文字母、数字、点、下划线和短横线，且须以字母或数字开头。'])
+                ->live(onBlur: true)->afterStateUpdated($reset),
+            DatePicker::make('effective_on')->label('生效日期（北京时间）')->native()->live()->afterStateUpdated($reset)
+                ->validationMessages(['date' => '请填写有效的生效日期。', 'date_format' => '请填写有效的生效日期，格式为年-月-日。'])
+                ->helperText('草稿可暂不填；发布时必须已到生效日期，不自动定时发布。'),
+            Textarea::make('content')->columnSpanFull()->label('完整正文')->required()->rows(16)->maxLength(200000)
+                ->notRegex('/\x00/')->validationMessages(['required' => '请填写完整正文。', 'max' => '正文最多200000个字符。', 'not_regex' => '正文包含无效字符，请移除后重试。'])
+                ->live(onBlur: true)->afterStateUpdated($reset),
+            Checkbox::make('reviewed')->columnSpanFull()->label('已人工核对运营主体、信息用途、保存期限和权利受理；勾选不代表系统合规认证'),
+        ])->disabled(fn () => $this->drafts[$type]['published'] ?? false)->statePath('data.'.$type);
     }
 }

@@ -163,6 +163,15 @@ Page({
         this.setData({ notice: null });
     },
     preventMove() {},
+    async shortcutIconError(event: WechatMiniprogram.ImageError) {
+        const index = Number(event.currentTarget.dataset.index);
+        const failed = event.currentTarget.dataset.src as string;
+        const ticket = this._ticket;
+        if (!Number.isInteger(index) || this.data.home?.shortcuts[index]?.icon_url !== failed) return;
+        const local = await localPreviewImage(failed);
+        if (ticket !== this._ticket || !this.data.visible || this.data.home?.shortcuts[index]?.icon_url !== failed) return;
+        this.setData({ [`home.shortcuts[${index}].icon_url`]: local });
+    },
     async imageError(event: WechatMiniprogram.ImageError) {
         const key = String(event.currentTarget.dataset.key);
         const fallback = event.currentTarget.dataset.fallback as

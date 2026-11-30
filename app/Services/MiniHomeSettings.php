@@ -123,7 +123,7 @@ class MiniHomeSettings
             $rules['config.'.$section] = ['present', 'array', 'max:'.$max];
             $keys = match ($section) {
                 'banners' => 'photo_id,image_key,target,resource,external_url,title,enabled,x,y,start,end',
-                'shortcuts' => 'title,target,resource,external_url,enabled',
+                'shortcuts' => 'title,target,resource,external_url,icon_key,enabled',
                 'notices' => 'title,body,start,end,enabled',
                 'topics' => 'slug,enabled',
                 'menus' => 'title,category_id,enabled',
@@ -149,6 +149,7 @@ class MiniHomeSettings
             'config.banners.*.target' => ['nullable', Rule::in(array_keys(self::TARGETS))],
             'config.banners.*.external_url' => ['nullable', 'string', 'max:2048'],
             'config.shortcuts.*.external_url' => ['nullable', 'string', 'max:2048'],
+            'config.shortcuts.*.icon_key' => ['nullable', 'string', 'regex:~^settings/mini-shortcuts/[0-9a-f-]{36}\.webp$~D'],
             'config.banners.*.resource' => ['nullable', 'string', 'max:128'],
             'config.shortcuts.*.target' => ['nullable', Rule::in(array_keys(self::TARGETS))],
             'config.shortcuts.*.resource' => ['nullable', 'string', 'max:128'],
@@ -159,6 +160,7 @@ class MiniHomeSettings
             'config.notices.*.end' => ['nullable', 'date_format:Y-m-d H:i'],
         ];
         $config = Validator::make(['config' => $config], $rules, [
+            'config.shortcuts.*.icon_key.regex' => '请使用后台上传的入口图标，不支持外部地址或其他文件。',
             'config.notices.*.start.date_format' => '公告开始时间请使用有效的“年-月-日 时:分”格式。',
             'config.notices.*.end.date_format' => '公告结束时间请使用有效的“年-月-日 时:分”格式。',
         ])->validate()['config'];
@@ -172,6 +174,11 @@ class MiniHomeSettings
             }
         };
         $invalid($enabled('shortcuts')->isEmpty(), '请至少启用一个快捷入口。');
+        foreach ($config['shortcuts'] as $index => $row) {
+            if ($row['enabled'] && filled($row['icon_key'] ?? null) && ! app(MiniBannerMedia::class)->url($row['icon_key'])) {
+                throw ValidationException::withMessages(['config.shortcuts.'.$index.'.icon_key' => '入口图标不存在，请重新上传或移除后使用默认图标。']);
+            }
+        }
         // 全部菜单由前台固定保留，不要求管理员额外配置。
         foreach (['shortcuts', 'menus', 'notices'] as $key) {
             foreach ($enabled($key) as $row) {

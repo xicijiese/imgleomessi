@@ -29,16 +29,53 @@
         <x-filament::button color="gray" wire:click="restoreInfo" wire:confirm="确认上一版说明载入草稿，检查并发布后才生效？">上一说明版载入草稿</x-filament::button>
         </x-filament::section>
         <x-filament::section heading="协议与隐私">
-            <p class="mb-4 text-sm text-gray-500">本阶段先接入基础与运行中的协议管理。保存草稿不改变公开文本；两份协议人工核对后成对发布。已发布内容要修改时，请使用新版本号。</p>
-            <form wire:submit="save">
-                {{ $this->form }}
-                <div class="mini-settings-actions">
-                    <x-filament::button type="submit" wire:loading.attr="disabled">保存草稿</x-filament::button>
-                    <x-filament::button color="warning" wire:click="publish" wire:confirm="确认已人工核对两份完整文本及生效日期，并仅发布到小程序？" wire:loading.attr="disabled">检查并发布</x-filament::button>
-                    <x-filament::button color="gray" wire:click="startNewVersions" wire:confirm="将读取现有正文并开始新版本，未保存的编辑会丢弃，是否继续？">另建版本草稿</x-filament::button>
-                    <x-filament::button color="gray" wire:click="reloadDrafts" wire:confirm="重新读取会放弃尚未保存的编辑，是否继续？">重新读取草稿</x-filament::button>
+            <p class="mb-4 text-sm text-gray-500">两份协议各自保存、核对和发布，操作当前页签不会保存或清空另一份内容。保存未改动的草稿会保留核对勾选；修改正文、版本号或生效日期后需重新核对。首次使用账号功能前，两份协议都须有已发布版本。</p>
+            @php($agreementErrors = collect($errors->getMessages())->filter(fn ($messages, $field) => str_starts_with($field, 'data.terms.') || str_starts_with($field, 'data.privacy.')))
+            @if ($agreementErrors->isNotEmpty())
+                <div role="alert" class="mb-4 text-sm text-danger-600">
+                    <p>本次操作未完成，请检查以下项目；已输入的内容仍保留。</p>
+                    <ul class="list-inside list-disc">
+                        @foreach ($agreementErrors as $field => $messages)
+                            @foreach ($messages as $message)
+                                <li>{{ str_starts_with($field, 'data.privacy.') ? '隐私政策' : '用户协议' }}：{{ $message }}</li>
+                            @endforeach
+                        @endforeach
+                    </ul>
                 </div>
-            </form>
+            @endif
+            <div x-data="{ agreementTab: $wire.entangle('previewType').live }">
+                <div class="mini-settings-preview-nav" role="tablist" aria-label="选择协议">
+                    @foreach (['terms' => '用户协议', 'privacy' => '隐私政策'] as $type => $title)
+                        <button type="button" role="tab" id="agreement-tab-{{ $type }}" aria-controls="agreement-panel-{{ $type }}" x-on:click="agreementTab = '{{ $type }}'" x-bind:aria-selected="agreementTab === '{{ $type }}'" x-bind:aria-pressed="agreementTab === '{{ $type }}'">{{ $title }}</button>
+                    @endforeach
+                </div>
+                @foreach (['terms' => '用户协议', 'privacy' => '隐私政策'] as $type => $title)
+                    <div id="agreement-panel-{{ $type }}" role="tabpanel" aria-labelledby="agreement-tab-{{ $type }}" x-show="agreementTab === '{{ $type }}'" x-cloak wire:key="agreement-panel-{{ $type }}">
+                        @if ($published[$type] ?? null)
+                            <p class="mini-settings-note">当前已发布版本：{{ $published[$type]['version'] }} · 生效日期：{{ $published[$type]['effective_on'] }} · 发布时间：{{ $published[$type]['published_at'] }}</p>
+                        @else
+                            <p class="mini-settings-note">{{ $title }}尚未发布。</p>
+                        @endif
+                        @if ($drafts[$type]['published'] ?? false)
+                            <p class="mini-settings-note">下方为已发布正文，只读保留；修改时请主动另建版本草稿，历史版本不会覆盖。</p>
+                        @else
+                            <p class="mini-settings-note">正在编辑{{ $title }}草稿；保存不会改变线上正文。</p>
+                        @endif
+                        <form wire:submit="save('{{ $type }}')">
+                            {{ $type === 'terms' ? $this->termsForm : $this->privacyForm }}
+                            <div class="mini-settings-actions">
+                                @if ($drafts[$type]['published'] ?? false)
+                                    <x-filament::button type="button" wire:click="startNewVersion('{{ $type }}')" wire:loading.attr="disabled">另建版本草稿</x-filament::button>
+                                @else
+                                    <x-filament::button type="submit" wire:loading.attr="disabled">保存{{ $title }}草稿</x-filament::button>
+                                    <x-filament::button type="button" color="warning" wire:click="publish('{{ $type }}')" wire:confirm="确认已人工核对当前{{ $title }}及生效日期，并发布到小程序？另一份协议不会改变。" wire:loading.attr="disabled">检查并发布{{ $title }}</x-filament::button>
+                                @endif
+                                <x-filament::button type="button" color="gray" wire:click="reloadDrafts('{{ $type }}')" wire:confirm="重新读取仅放弃当前{{ $title }}尚未保存的编辑，另一份内容不变。是否继续？" wire:loading.attr="disabled">重新读取{{ $title }}</x-filament::button>
+                            </div>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
         </x-filament::section>
         </div>
         <aside class="mini-settings-preview mini-settings-document" x-data="{ panel: 'runtime' }">

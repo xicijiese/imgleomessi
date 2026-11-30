@@ -178,6 +178,16 @@ class MiniHomepageSettings extends Page
                 TextInput::make('title')->label('辅助名称')->maxLength(30), $target()->placeholder('不跳转'), $resource(), $external(), $enabled(),
             ])->collapsible()->itemLabel(fn (array $state): HtmlString => $this->bannerLabel($state))->reorderable()->reorderableWithButtons()->defaultItems(0)]),
             Tab::make('快捷入口')->schema([Repeater::make('shortcuts')->label('首页快捷入口（可启用1—12个）')->maxItems(12)->schema([
+                FileUpload::make('icon_key')->label('自定义圆形图标（可选）')
+                    ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)
+                    ->validationMessages(['image' => '请选择有效图片。', 'mimetypes' => '仅支持JPG、PNG和WebP图片。', 'max' => '图标不能超过5MB。'])
+                    ->disk('public')->fetchFileInformation(false)
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => app(MiniBannerMedia::class)->uploadIcon(auth()->user(), $file))
+                    ->getUploadedFileUsing(function (string $file): ?array {
+                        $url = app(MiniBannerMedia::class)->url($file);
+                        return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => url($url)] : null;
+                    })
+                    ->helperText('JPG、PNG、WebP，最大5MB、4096×4096像素；居中裁成512×512，铺满整个圆圈。建议使用主体铺满的正方形图片；移除恢复默认图标，历史文件保留。'),
                 TextInput::make('title')->label('名称')->maxLength(30), $target(), $resource(), $external(), $enabled(),
             ])->reorderable()->defaultItems(0)]),
             Tab::make('公告管理')->schema([Repeater::make('notices')->label('首页公告')->maxItems(20)->schema([

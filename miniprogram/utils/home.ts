@@ -23,7 +23,7 @@ export interface HomePayload {
     default_theme: 'light' | 'dark';
     carousel?: { autoplay: boolean; interval: number };
     banners: ImageItem[];
-    shortcuts: { title: string; target: Target }[];
+    shortcuts: { title: string; target: Target; icon_url?: string | null }[];
     notices: { title: string; body: string }[];
     topics: { slug: string; title: string; image_url: string | null }[];
     menus: { title: string; category_id: number }[];
