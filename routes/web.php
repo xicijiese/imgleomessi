@@ -76,6 +76,8 @@ Route::get('/supporters', SupporterWallController::class)->name('supporters.inde
 Route::redirect('/badges', '/me/badges/hall')->name('badges.index');
 Route::post('/photos/{uuid}/shares', [PhotoShareController::class, 'store'])->name('photos.shares.store');
 Route::middleware(['auth', EnsureFreshUserSession::class])->group(function (): void {
+    Route::get('/admin/mini-media/{kind}/{filename}/preview', \App\Http\Controllers\MiniAdminMediaController::class)
+        ->where('kind', 'banners|shortcuts')->where('filename', '[0-9a-f-]{36}\.webp')->name('mini.admin.media');
     Route::get('/me', [UserCenterController::class, 'show'])->name('me.show');
     Route::get('/me/submissions', [PhotoSubmissionController::class, 'index'])->name('me.submissions.index');
     Route::post('/me/submissions/apply', [PhotoSubmissionController::class, 'apply'])->middleware('throttle:6,1')->name('me.submissions.apply');
