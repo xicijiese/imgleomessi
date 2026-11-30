@@ -60,7 +60,7 @@ class MiniAccountAuthTest extends TestCase
 
     public function test_email_password_binding_preserves_account_attributes_and_does_not_create_user(): void
     {
-        $user = User::factory()->create(['phone' => '13800138000', 'supporter_until' => now()->addMonth()]);
+        $user = User::factory()->create(['role' => 'admin', 'status' => 'active', 'phone' => '13800138000', 'supporter_until' => now()->addMonth()]);
         $before = $user->fresh()->getAttributes();
         $result = $this->postJson('/api/mini/v1/auth/bind', ['challenge' => $this->challenge(), 'identifier' => strtoupper($user->email), 'password' => 'password'] + $this->consent())
             ->assertOk()->assertJsonPath('data.user.id', $user->id);
@@ -69,6 +69,7 @@ class MiniAccountAuthTest extends TestCase
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('wechat_mini_bindings', 1);
         $this->withToken($result->json('data.token'))->getJson('/api/mini/v1/auth/me')->assertOk();
+        $this->getJson('/api/mini/v1/auth/center')->assertOk()->assertJsonPath('data.user.role', 'admin')->assertJsonPath('data.user.identity', '管理员');
     }
 
     public function test_phone_password_binding_and_conflicts_never_transfer_other_accounts(): void

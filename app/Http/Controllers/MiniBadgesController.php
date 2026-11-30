@@ -25,6 +25,8 @@ class MiniBadgesController extends Controller
             $active = $user->isSupporter();
             $level = $active ? $user->supporterProfile?->badge_level : null;
             return response()->json(['data' => ['badges' => $data['badges'],
+                'identity' => in_array($user->role, ['admin', 'editor', 'submitter'], true) ? $user->accountIdentityLabel()
+                    : ($active ? (SponsorshipPlan::BADGE_LEVELS[$level] ?? '本站支持者') : '普通用户'),
                 'support' => ['active' => $active, 'label' => $active ? (SponsorshipPlan::BADGE_LEVELS[$level] ?? '本站支持者') : '普通用户',
                     'until' => $active ? $user->supporter_until?->toIso8601String() : null]]])->header('Cache-Control', 'no-store');
         });

@@ -192,8 +192,10 @@
     color: var(--muted);
 }
 .photos-heading {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    min-height: 64rpx;
 }
+.photos-heading > text { flex: none; height: 64rpx; line-height: 64rpx; }
 .menus {
     flex: 1;
     min-width: 200rpx;
@@ -390,3 +392,8 @@
 .shortcut-label { white-space:normal; overflow-wrap:anywhere; }
 
 .shortcuts .shortcut { height:auto; min-height:148rpx; padding-bottom:12rpx; }
+
+/* 滚动菜单固定行高，避免scroll-view与文字使用不同基线。 */
+.photos-heading .menus{width:0;min-width:0;height:64rpx;line-height:64rpx}
+.photos-heading .menu{height:64rpx;line-height:64rpx;padding:0 12rpx!important;vertical-align:top}
+.notice-close{display:flex;align-items:center;justify-content:center;width:100%!important;min-height:88rpx;line-height:1.4;text-align:center}

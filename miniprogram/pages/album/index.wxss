@@ -13,4 +13,4 @@
 
 .detail-share{margin-left:auto!important;min-height:72rpx;padding:0 20rpx!important;font-size:26rpx}
 
-.content-share-row{display:flex;justify-content:flex-end;margin:12rpx 0}.content-share{float:right;width:auto!important;min-height:72rpx;padding:12rpx 22rpx!important;border:1rpx solid var(--line);border-radius:16rpx;color:var(--selected);font-size:26rpx;line-height:1.5;margin:0 0 16rpx 20rpx!important}
+.detail-heading-row{display:flex;align-items:center;min-height:72rpx}.detail-heading-row>.album-heading,.detail-heading-row>.topic-detail-title{flex:1;min-width:0}.content-share{display:block;flex:none;width:auto!important;height:72rpx;min-height:72rpx;line-height:70rpx;padding:0 22rpx!important;margin:0 0 0 20rpx!important;border:1rpx solid var(--line);border-radius:16rpx;color:var(--selected);font-size:26rpx;text-align:center}.album-description{display:block;margin-top:22rpx;font-size:26rpx;line-height:1.8;white-space:pre-wrap;word-break:break-all;color:var(--muted)}

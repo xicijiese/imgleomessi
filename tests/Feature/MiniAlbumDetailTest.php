@@ -36,6 +36,22 @@ class MiniAlbumDetailTest extends TestCase
         $this->getJson('/api/mini/v1/albums/champion?page=0')->assertUnprocessable();
     }
 
+    public function test_description_is_shared_from_published_album_and_blank_content_is_absent(): void
+    {
+        $album = Album::create(['title' => '含说明相册', 'slug' => 'described', 'status' => 'published', 'description' => "  决赛影像记录\n来源待持续补充。  "]);
+        $album->photos()->attach($this->photo());
+        $this->getJson('/api/mini/v1/albums/described')->assertOk()
+            ->assertJsonPath('data.album.description', "决赛影像记录\n来源待持续补充。");
+        foreach ([null, '', "  \n "] as $description) {
+            $album->update(['description' => $description]);
+            $this->getJson('/api/mini/v1/albums/described')->assertOk()->assertJsonPath('data.album.description', null);
+        }
+        $album->update(['description' => '0']);
+        $this->getJson('/api/mini/v1/albums/described')->assertOk()->assertJsonPath('data.album.description', '0');
+        $album->update(['description' => '不应暴露的说明', 'status' => 'hidden']);
+        $this->getJson('/api/mini/v1/albums/described')->assertNotFound()->assertDontSee('不应暴露的说明');
+    }
+
     public function test_hidden_empty_or_emptied_albums_fail_closed(): void
     {
         foreach (['draft', 'hidden', 'published'] as $status) {

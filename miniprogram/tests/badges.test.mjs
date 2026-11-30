@@ -21,6 +21,13 @@ test('游客不读取私密勋章，大厅和我的列表使用真实获得状�
  assert.equal(e.page.data.visible.length,1);assert.equal(e.page.data.earned,1);e.page.hall();assert.equal(e.page.data.visible.length,2);
  e.page.open(event({id:2}));await e.page.equip();assert.equal(e.writes.length,0);
 });
+
+test('勋章页读取账号身份，旧接口无身份字段时仍保留支持状态',async()=>{
+ const e=setup();let work=e.page.load();e.reads[0].resolve({...payload([]),identity:'管理员'});await work;
+ assert.equal(e.page.data.identity,'管理员');assert.equal(e.page.data.support.active,false);
+ work=e.page.load();e.reads[1].resolve(payload([]));await work;
+ assert.equal(e.page.data.identity,'');assert.equal(e.page.data.support.label,'普通用户');
+});
 test('佩戴失败保留状态，重试同一目标，成功后同步佩戴区',async()=>{
  const e=setup();let load=e.page.load();e.reads[0].resolve(payload([item(1)]));await load;e.page.open(event({id:1}));
  const first=e.page.equip();await e.page.equip();assert.equal(e.writes.length,1);e.writes[0].reject(new Error('网络结果未知'));await first;assert.equal(e.page.data.selected.is_equipped,false);

@@ -6,7 +6,7 @@
     <view wx:elif="{{error}}" class="feedback"><text>{{error}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button primary" bindtap="retry">重新加载</button></view>
     <block wx:elif="{{response}}">
       <image wx:if="{{response.topic.image_url}}" class="topic-hero" src="{{response.topic.image_url}}" mode="aspectFill" binderror="coverError"/>
-      <view class="topic-header"><button hover-class="none" class="native-button content-share" open-type="share">分享</button><text class="topic-detail-title">{{response.topic.title}}</text><text class="topic-count">{{response.topic.count}} 本关联相册</text></view>
+      <view class="topic-header"><view class="detail-heading-row"><text class="topic-detail-title">{{response.topic.title}}</text><button hover-class="none" class="native-button content-share" open-type="share">分享</button></view><text class="topic-count">{{response.topic.count}} 本关联相册</text></view>
       <view wx:if="{{response.topic.description}}" class="topic-guide"><text class="guide-text {{descriptionOpen ? '' : 'guide-collapsed'}}">{{response.topic.description}}</text><button hover-class="none" hover-stop-propagation="true" class="native-button guide-toggle" bindtap="toggleDescription">{{descriptionOpen ? '收起介绍' : '展开介绍'}}</button></view>
       <text class="section-heading related-heading">相关相册</text>
       <view wx:if="{{!items.length}}" class="feedback"><text>暂无关联相册</text><text>相册整理后会在这里展示。</text></view>

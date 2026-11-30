@@ -24,6 +24,13 @@ class MiniBadgesTest extends TestCase
     }
 
 
+    public function test_badges_distinguish_account_role_from_support_status(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
+        $this->loginMini($admin);
+        $this->getJson('/api/mini/v1/auth/badges')->assertOk()->assertJsonPath('data.identity', '管理员')->assertJsonPath('data.support.active', false);
+    }
+
     public function test_mini_equipment_is_shared_and_cannot_restore_revoked_badges(): void
     {
         config(['services.wechat_mini.auth_enabled' => true]);

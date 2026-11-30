@@ -19,8 +19,10 @@ class MiniAlbumDetail
         // 沿用当前WEB相册默认顺序；只改变小程序每批数量，不创建独立内容顺序。
         $this->detail->applySort($query, 'event_desc');
         $page = $query->paginate($settings['per_page'], ['photos.*'], 'page', $input['page'] ?? 1);
+        $description = trim((string) $album->description);
 
-        return ['schema_version' => 1, 'config_version' => $snapshot['version'], 'album' => ['slug' => $album->slug, 'title' => $album->title, 'count' => $page->total()],
+        return ['schema_version' => 1, 'config_version' => $snapshot['version'], 'album' => ['slug' => $album->slug, 'title' => $album->title,
+            'description' => $description !== '' ? $description : null, 'count' => $page->total()],
             'photos' => ['data' => $page->getCollection()->map(function (Photo $photo): array {
                 $path = PublicMediaUrl::thumbnail($photo);
                 $image = $path ? url($path) : null;

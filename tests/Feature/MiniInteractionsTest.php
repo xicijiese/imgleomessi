@@ -86,6 +86,17 @@ class MiniInteractionsTest extends TestCase
         $this->getJson('/api/mini/v1/auth/favorites?before=-1')->assertUnprocessable();
     }
 
+    public function test_center_reports_website_role_and_refreshes_it_without_rebinding(): void
+    {
+        $user = User::factory()->create(['role' => 'admin', 'status' => 'active']);
+        $this->loginMini($user);
+        $this->getJson('/api/mini/v1/auth/center')->assertOk()->assertJsonPath('data.user.role', 'admin')->assertJsonPath('data.user.identity', '管理员');
+        foreach (['editor' => '编辑员', 'submitter' => '投稿者', 'user' => '普通用户'] as $role => $label) {
+            DB::table('users')->where('id', $user->id)->update(['role' => $role]);
+            $this->getJson('/api/mini/v1/auth/center')->assertOk()->assertJsonPath('data.user.role', $role)->assertJsonPath('data.user.identity', $label);
+        }
+    }
+
     public function test_center_returns_only_current_user_and_safe_summary(): void
     {
         config(['services.wechat_mini.auth_enabled' => true]);

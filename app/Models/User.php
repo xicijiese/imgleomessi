@@ -219,6 +219,16 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return $this->banned_until === null || $this->banned_until->isFuture();
     }
 
+    public function accountIdentityLabel(): string
+    {
+        return match ($this->role) {
+            'admin' => '管理员',
+            'editor' => '编辑员',
+            'submitter' => '投稿者',
+            default => $this->isSupporter() ? '本站支持者' : '普通用户',
+        };
+    }
+
     public function isSupporter(): bool
     {
         if ($this->supporter_until?->isFuture()) {

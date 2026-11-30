@@ -19,7 +19,7 @@ class MiniInteractionsController extends Controller
         $shell = $center->shell($user);
         return response()->json(['data' => ['user' => ['id' => $user->id, 'name' => $user->name,
             'avatar' => $user->avatar ? url($user->avatar) : null,
-            'identity' => $user->supporter_until?->isFuture() ? '本站支持者' : '普通用户'],
+            'role' => $user->role, 'identity' => $user->accountIdentityLabel()],
             'summary' => $shell['summary']]])->header('Cache-Control', 'no-store');
     }
 
