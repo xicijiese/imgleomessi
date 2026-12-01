@@ -1,3 +1,9 @@
+## 2026-12-01头像上传精确提示与安全诊断（线上根因待确认）
+
+9文件清单`.scratch/artifacts/mini-avatar-diagnostics-release-20261201.txt`，基于6e7eb4b，沿用main选择性暂存、提交推送及生产备份/快进更新/缓存与PHP-FPM刷新流程。无迁移/.env/依赖/WEB构建改动。更新后端即可在旧包手机重现时记录安全原因；更新原生包后才显示字段级中文提示。
+
+手机保存头像失败后，在宝塔终端执行`cd /www/wwwroot/img.leomessi.cn`，再执行`grep -F 'mini.avatar.' storage/logs/laravel.log | tail -n 10`。仅回传本次新日志，validation_failed规则可定位文件或资料字段，content_rejected为云返回非正常结果；不要求用户抓Network，不输出完整日志/密钥/用户头像。未复现前不得宣称根因已修复；当前仅复现并修复了错误提示被覆盖的问题。
+
 ## 2026-12-01昵称填写＋专题相册/图片页签更新
 
 本批18文件清单`.scratch/artifacts/mini-nickname-topic-release-20261201.txt`，仅本次注册昵称与专题接入、测试及主文档，避免加入无关插件/ZIP。沿用下方选择性暂存、提交推送、生产备份/快进更新、config:cache/view:clear/queue:restart及PHP-FPM刷新/恢复流程，无迁移/依赖/.env/WEB构建变化。必须上传递增原生版本并设新体验版。新版新注册主动填写昵称；旧包缺name保留默认值兼容，已有用户不批量改名，不重绑微信。

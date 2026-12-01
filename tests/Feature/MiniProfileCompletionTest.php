@@ -83,4 +83,36 @@ class MiniProfileCompletionTest extends \Tests\TestCase
         $this->postJson('/api/mini/v1/auth/profile/avatar',$base+['avatar'=>UploadedFile::fake()->image('valid.png',128,128)])->assertServiceUnavailable();
         $this->assertSame('avatars/old.png',$u->fresh()->avatar_url);Storage::disk('public')->assertExists('avatars/old.png');$this->assertSame(0,(int)$u->fresh()->profile_version);
     }
+
+    public function test_real_multipart_fields_accept_valid_avatar_and_report_specific_failures_in_chinese(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create(); $this->loginMini($user);
+        $this->mock(MiniAvatarSafety::class)->shouldReceive('inspect')->once();
+        $base = ['name' => '头像测试', 'profile_bio' => '', 'profile_public' => '1', 'profile_version' => '0', 'remove_avatar' => '0'];
+        $this->post('/api/mini/v1/auth/profile/avatar', $base + ['avatar' => UploadedFile::fake()->image('wx-avatar.jpg', 256, 256)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.has_avatar', true);
+        $old = $user->fresh()->avatar_url;
+        $base['profile_version'] = '1';
+        $this->post('/api/mini/v1/auth/profile/avatar', $base + ['avatar' => UploadedFile::fake()->image('small.png', 32, 32)], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('errors.avatar.0', '头像宽和高均须为64—2048像素，请调整图片尺寸后重试。');
+        $base['name'] = '';
+        $this->post('/api/mini/v1/auth/profile/avatar', $base + ['avatar' => UploadedFile::fake()->image('valid.png', 128, 128)], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('errors.name.0', '昵称不能为空，请填写昵称后保存。');
+        $this->assertSame($old, $user->fresh()->avatar_url);
+        $this->assertSame(1, (int) $user->fresh()->profile_version);
+    }
+
+    public function test_content_rejection_keeps_old_avatar_profile_and_returns_explicit_reason(): void
+    {
+        Storage::fake('public'); Storage::disk('public')->put('avatars/old.png', 'old');
+        $user = User::factory()->create(['avatar_url' => 'avatars/old.png']); $this->loginMini($user);
+        $this->mock(MiniAvatarSafety::class)->shouldReceive('inspect')->once()->andThrow(new \Symfony\Component\HttpKernel\Exception\HttpException(422, '图片未通过内容检查，请选择其他头像。'));
+        $this->post('/api/mini/v1/auth/profile/avatar', ['name' => '不应保存', 'profile_public' => '0', 'profile_version' => '0', 'remove_avatar' => '0',
+            'avatar' => UploadedFile::fake()->image('avatar.png', 128, 128)], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('message', '图片未通过内容检查，请选择其他头像。');
+        $this->assertSame('avatars/old.png', $user->fresh()->avatar_url);
+        $this->assertSame(0, (int) $user->fresh()->profile_version);
+        $this->assertSame(['avatars/old.png'], Storage::disk('public')->allFiles('avatars'));
+    }
 }

@@ -68,9 +68,18 @@ export function uploadProfile(data: Record<string, string | number | boolean>, p
                 if (cancelled) return;
                 if (apiOrigin() !== origin || wx.getStorageSync('mini_token') !== token || wx.getStorageSync('mini_token_origin') !== origin) { reject(new RequestError('ENV_CHANGED','账号或环境已变化，请重新读取。')); return; }
                 if (r.statusCode === 401) clearAccount(origin, token);
-                let value: {data?:Profile}; try {value=JSON.parse(r.data);} catch { reject(new RequestError('RESULT','保存结果未确认，请重新读取。')); return; }
+                if (r.statusCode === 413) { reject(new RequestError('413','上传文件或请求过大，请选择更小的头像（最大2MB）。')); return; }
+                let value: {data?:Profile; message?:unknown; errors?:Record<string,unknown>}; try {value=JSON.parse(r.data);} catch { reject(new RequestError('RESULT','保存结果未确认，请重新读取。')); return; }
                 if (r.statusCode===200 && validProfile(value.data as Profile)) {resolve(value.data!);return;}
-                const messages:Record<number,string>={422:'头像未通过文件或内容检查，请选择JPG、PNG、WebP，最大2MB、宽高64—2048像素。',409:'资料已更新，请重新读取后修改。',503:'头像内容检查暂不可用，原头像保持不变。',429:'操作频繁，请稍后重试。'};
+                const messages:Record<number,string>={401:'登录已失效，请重新登录。',403:'账号暂不可用，请联系管理员。',422:'提交资料未通过校验，请核对头像、昵称、简介及公开设置。',409:'资料已更新，请重新读取后修改。',503:'头像内容检查暂不可用，原头像保持不变。',429:'操作频繁，请稍后重试。'};
+                if (r.statusCode === 422 && value.errors && typeof value.errors === 'object') {
+                    const fields = ['avatar','name','profile_bio','profile_public','profile_version','remove_avatar'];
+                    const errors = fields.flatMap(field => Array.isArray(value.errors?.[field]) ? value.errors![field] as unknown[] : [])
+                        .filter((message): message is string => typeof message === 'string' && /[\u3400-\u9fff]/.test(message) && !message.includes('validation.'));
+                    if (errors.length) messages[422] = errors.slice(0, 3).join('；');
+                } else if (r.statusCode === 422 && value.message === '图片未通过内容检查，请选择其他头像。') {
+                    messages[422] = value.message;
+                }
                 reject(new RequestError(String(r.statusCode), messages[r.statusCode]||'保存结果未确认，请重新读取。'));
             }, fail(){if(!cancelled) reject(new RequestError('NETWORK','保存结果未确认，请重新读取。'));}
         });

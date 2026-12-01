@@ -24,6 +24,9 @@ class MiniAvatarSafety
         }
         abort_unless(is_array($rows) && count($rows) === 1 && ($rows[0]['State'] ?? '') === 'Success'
             && ! isset($rows[0]['Code']) && isset($rows[0]['Result']), 503, '头像检查结果未确认，请稍后重试。');
-        abort_unless(in_array($rows[0]['Result'], [0, '0'], true), 422, '图片未通过内容检查，请选择其他头像。');
+        if (! in_array($rows[0]['Result'], [0, '0'], true)) {
+            \Illuminate\Support\Facades\Log::warning('mini.avatar.content_rejected', ['result' => in_array($rows[0]['Result'], [1, 2, '1', '2'], true) ? (int) $rows[0]['Result'] : 'invalid']);
+            abort(422, '图片未通过内容检查，请选择其他头像。');
+        }
     }
 }

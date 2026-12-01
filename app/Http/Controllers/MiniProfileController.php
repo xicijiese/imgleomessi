@@ -29,14 +29,36 @@ class MiniProfileController extends Controller
 
     public function update(Request $request, UserProfileUpdates $profiles)
     {
-        $data = $request->validate([
+        try {
+            $data = $request->validate([
             'profile_version' => ['required', 'integer', 'min:0'],
             'name' => ['required', 'string', 'max:255'],
             'profile_bio' => ['nullable', 'string', 'max:240'],
             'profile_public' => ['required', 'boolean'],
             'remove_avatar' => ['sometimes', 'boolean'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:min_width=64,min_height=64,max_width=2048,max_height=2048'],
-        ]);
+            ], [
+                'name.required' => '昵称不能为空，请填写昵称后保存。',
+                'name.string' => '昵称格式无效，请重新填写。', 'name.max' => '昵称不能超过255个字符。',
+                'profile_bio.string' => '简介格式无效，请重新填写。', 'profile_bio.max' => '简介不能超过240个字符。',
+                'profile_public.required' => '公开设置缺失，请重新打开资料页。', 'profile_public.boolean' => '公开设置格式无效，请重新打开资料页。',
+                'profile_version.required' => '资料版本缺失，请重新读取资料后保存。', 'profile_version.integer' => '资料版本无效，请重新读取资料后保存。',
+                'profile_version.min' => '资料版本无效，请重新读取资料后保存。', 'remove_avatar.boolean' => '头像设置格式无效，请重新打开资料页。',
+                'avatar.uploaded' => '头像未完整上传，请选择较小图片后重试。',
+                'avatar.image' => '头像文件无法识别，请选择JPG、PNG或WebP图片。',
+                'avatar.mimes' => '头像格式不支持，请选择JPG、PNG或WebP图片。',
+                'avatar.max' => '头像文件不能超过2MB，请选择较小图片。',
+                'avatar.dimensions' => '头像宽和高均须为64—2048像素，请调整图片尺寸后重试。',
+            ]);
+        } catch (ValidationException $error) {
+            if ($request->is('api/mini/v1/auth/profile/avatar')) {
+                // 只记录失败字段和规则，不记录图片、资料内容、账号凭据或请求头。
+                \Illuminate\Support\Facades\Log::warning('mini.avatar.validation_failed', [
+                    'rules' => collect($error->validator->failed())->map(fn ($rules) => array_keys($rules))->all(),
+                ]);
+            }
+            throw $error;
+        }
         if ($request->hasFile('avatar')) {
             abort_if($data['remove_avatar'] ?? false, 422);
             abort_unless((int) $request->user()->fresh()->profile_version === (int) $data['profile_version'], 409);
