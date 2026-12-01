@@ -159,7 +159,13 @@ class MiniHomepage
                 return array_filter(['focal' => ['x' => (int) ($row['x'] ?? 50), 'y' => (int) ($row['y'] ?? 50)], 'title' => ($row['title'] ?? null) ?: ($photo?->title ?? ''), 'image_url' => $image, 'fallback_url' => $this->fallback($image), 'target' => $target], fn ($value) => $value !== null);
             })->filter()->values()->all(),
             'shortcuts' => $enabled('shortcuts')->map(function ($row) use ($mediaUrl) {
-                $target = $this->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null));
+                $target = ($row['target'] ?? '') === 'SOCIAL'
+                    ? ['page' => 'SOCIAL', 'dialog' => ['title' => $row['social_title'] ?? '社交媒体',
+                        'items' => collect($row['social_items'] ?? [])->where('enabled', true)
+                            ->filter(fn ($item) => filled($item['platform'] ?? null) && filled($item['account'] ?? null))
+                            ->map(fn ($item) => ['platform' => $item['platform'], 'account' => $item['account'],
+                                'icon_url' => $this->absolute($mediaUrl($item['icon_key'] ?? null))])->values()->all()]]
+                    : $this->target($row['target'] ?? '', ($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null));
 
                 return $target ? ['title' => $row['title'], 'target' => $target,
                     'icon_url' => $this->absolute($mediaUrl($row['icon_key'] ?? null))] : null;

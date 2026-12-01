@@ -24,4 +24,17 @@
   </block>
   <view class="tabbar"><button hover-class="none" hover-stop-propagation="true" class="native-button selected" aria-label="首页"><image class="tab-icon" src="/assets/icons/lucide/house-{{theme === 'dark' ? 'selected' : 'light'}}.png"/><text>首页</text></button><button hover-class="none" hover-stop-propagation="true" class="native-button" data-target="{{ {page:'M02'} }}" bindtap="openTarget"><image class="tab-icon" src="/assets/icons/lucide/image-{{theme}}.png"/><text>图库</text></button><button hover-class="none" hover-stop-propagation="true" class="native-button" data-target="{{ {page:'M03'} }}" bindtap="openTarget"><image class="tab-icon" src="/assets/icons/lucide/images-{{theme}}.png"/><text>相册</text></button><button hover-class="none" hover-stop-propagation="true" class="native-button" data-target="{{ {page:'M04'} }}" bindtap="openTarget"><image class="tab-icon" src="/assets/icons/lucide/layout-grid-{{theme}}.png"/><text>专题</text></button><button hover-class="none" hover-stop-propagation="true" class="native-button" data-target="{{ {page:'M05'} }}" bindtap="openTarget"><image class="tab-icon" src="/assets/icons/lucide/user-round-{{theme}}.png"/><text>我的</text></button></view>
   <view wx:if="{{notice}}" class="modal-mask" catchtouchmove="preventMove"><view class="modal"><text class="modal-title">{{notice.title}}</text><scroll-view scroll-y class="notice-body"><text user-select>{{notice.body}}</text></scroll-view><button hover-class="none" hover-stop-propagation="true" class="native-button primary notice-close" bindtap="closeNotice">关闭</button></view></view>
+  <view wx:if="{{social}}" class="modal-mask" catchtouchmove="preventMove"><view class="modal social-modal">
+    <text class="modal-title">{{social.title}}</text>
+    <text class="social-hint">复制账号后，前往对应平台搜索或在浏览器打开网址。</text>
+    <scroll-view scroll-y class="social-list">
+      <view wx:for="{{social.items}}" wx:key="index" class="social-row">
+        <view class="social-icon"><image wx:if="{{item.icon_url}}" src="{{item.icon_url}}" mode="aspectFill" data-index="{{index}}" binderror="socialIconError"/><image wx:else src="/assets/icons/lucide/users-round-{{theme}}.png" mode="aspectFit" class="social-default-icon"/></view>
+        <view class="social-info"><text class="social-platform">{{item.platform}}</text><text user-select class="social-account">{{item.account}}</text></view>
+        <button class="native-button social-copy" hover-class="none" data-index="{{index}}" bindtap="copySocial" aria-label="复制{{item.platform}}账号或网址">复制</button>
+      </view>
+      <text wx:if="{{!social.items.length}}" class="status">暂无社交媒体账号</text>
+    </scroll-view>
+    <button class="native-button primary notice-close" hover-class="none" bindtap="closeSocial">关闭</button>
+  </view></view>
 </view>

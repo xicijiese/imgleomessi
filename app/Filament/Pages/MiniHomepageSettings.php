@@ -19,6 +19,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -118,6 +119,9 @@ class MiniHomepageSettings extends Page
                     // Repeater在页面保留UUID键，服务校验使用顺序下标；错误仍应回到原字段。
                     $parts[2] = (string) (array_keys($this->data[$parts[1]] ?? [])[(int) $parts[2]] ?? $parts[2]);
                 }
+                if (($parts[3] ?? '') === 'social_items' && isset($parts[4]) && ctype_digit($parts[4])) {
+                    $parts[4] = (string) (array_keys($this->data[$parts[1]][$parts[2]]['social_items'] ?? [])[(int) $parts[4]] ?? $parts[4]);
+                }
                 $messages[implode('.', $parts)] = $errors;
             }
             throw ValidationException::withMessages($messages);
@@ -137,6 +141,18 @@ class MiniHomepageSettings extends Page
                     $key = 'preview:'.$file->getFilename();
                     $previewMedia[$key] = $file->temporaryUrl();
                     $config[$section][$index][$field] = $key;
+                } elseif (is_string($file) && filled($file)) {
+                    $previewMedia[$file] = app(MiniBannerMedia::class)->previewUrl($file);
+                }
+            }
+        }
+        foreach ($config['shortcuts'] ?? [] as $index => $row) {
+            foreach ($row['social_items'] ?? [] as $itemIndex => $item) {
+                $file = $item['icon_key'] ?? null;
+                if ($file instanceof TemporaryUploadedFile) {
+                    $key = 'preview:'.$file->getFilename();
+                    $previewMedia[$key] = $file->temporaryUrl();
+                    $config['shortcuts'][$index]['social_items'][$itemIndex]['icon_key'] = $key;
                 } elseif (is_string($file) && filled($file)) {
                     $previewMedia[$file] = app(MiniBannerMedia::class)->previewUrl($file);
                 }
@@ -165,8 +181,17 @@ class MiniHomepageSettings extends Page
     public function form(Schema $schema): Schema
     {
         $enabled = fn () => Toggle::make('enabled')->label('启用')->default(true);
-        $target = fn () => Select::make('target')->label('点击去向')->options(MiniHomeSettings::TARGETS)->live()
-            ->afterStateUpdated(function (Set $set): void { $set('resource', null); $set('external_url', null); });
+        $target = fn (bool $shortcut = false) => Select::make('target')->label('点击去向')->options($shortcut ? MiniHomeSettings::SHORTCUT_TARGETS : MiniHomeSettings::TARGETS)->live()
+            ->afterStateUpdated(function (Set $set, Get $get) use ($shortcut): void {
+                $set('resource', null); $set('external_url', null);
+                if ($shortcut && $get('target') === 'SOCIAL') {
+                    if ($get('social_title') === null && empty($get('social_items'))) {
+                        $set('social_title', '社交媒体');
+                        $set('social_items', MiniHomeSettings::SOCIAL_ITEMS);
+                    }
+                    $this->refreshPreview();
+                }
+            });
         $external = fn () => TextInput::make('external_url')->label('外部网页地址')->maxLength(2048)
             ->visible(fn (Get $get) => $get('target') === 'WEB')->required(fn (Get $get) => $get('target') === 'WEB')
             ->helperText('仅支持HTTPS网页；正式打开前须在微信后台配置对应业务域名。');
@@ -211,7 +236,29 @@ class MiniHomepageSettings extends Page
                         return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => $url] : null;
                     })
                     ->helperText('JPG、PNG、WebP，最大5MB、4096×4096像素；居中裁成512×512，铺满整个圆圈。建议使用主体铺满的正方形图片；移除恢复默认图标，历史文件保留。'),
-                TextInput::make('title')->label('名称')->maxLength(30), $target(), $resource(), $external(), $enabled(),
+                TextInput::make('title')->label('名称')->maxLength(30), $target(true), $resource(), $external(),
+                Group::make()->schema([
+                    TextInput::make('social_title')->label('弹窗标题')->maxLength(30)->default('社交媒体')->live(debounce: 500)
+                        ->afterStateUpdated(fn () => $this->refreshPreview())
+                        ->validationMessages(['max' => '弹窗标题不能超过30个字符。']),
+                    Repeater::make('social_items')->label('社交媒体账号')->maxItems(20)->schema([
+                        TextInput::make('platform')->label('平台名称')->maxLength(30)->live(debounce: 500)
+                            ->validationMessages(['max' => '平台名称不能超过30个字符。']),
+                        TextInput::make('account')->label('账号名或网址')->maxLength(160)->live(debounce: 500)
+                            ->validationMessages(['max' => '账号名或网址不能超过160个字符。']),
+                        FileUpload::make('icon_key')->label('平台图标 / 网站Logo（可选）')
+                            ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)
+                            ->validationMessages(['image' => '请选择有效图片。', 'mimetypes' => '仅支持JPG、PNG和WebP图片。', 'max' => '图标不能超过5MB。'])
+                            ->disk('public')->fetchFileInformation(false)
+                            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component) => $this->uploadMedia($file, $component, true))
+                            ->getUploadedFileUsing(function (string $file): ?array {
+                                $url = app(MiniBannerMedia::class)->previewUrl($file);
+                                return $url ? ['name' => basename($file), 'size' => 0, 'type' => 'image/webp', 'url' => $url] : null;
+                            })->helperText('JPG、PNG、WebP，最大5MB，4096×4096像素；居中裁成正方形。移除不删除历史文件。'),
+                        $enabled()->live(),
+                    ])->afterStateUpdated(fn () => $this->refreshPreview())->reorderable()->reorderableWithButtons()->addActionLabel('添加社交媒体')->default(MiniHomeSettings::SOCIAL_ITEMS),
+                ])->visible(fn (Get $get) => $get('target') === 'SOCIAL')->dehydratedWhenHidden(),
+                $enabled(),
             ])->reorderable()->defaultItems(0)]),
             Tab::make('公告管理')->schema([Repeater::make('notices')->label('首页公告')->maxItems(20)->schema([
                 TextInput::make('title')->label('标题')->maxLength(100), Textarea::make('body')->label('正文')->rows(4)->maxLength(5000),

@@ -3,6 +3,11 @@ export interface Target {
     id?: string;
     section?: string;
     url?: string;
+    dialog?: SocialDialog;
+}
+export interface SocialDialog {
+    title: string;
+    items: { platform: string; account: string; icon_url?: string | null }[];
 }
 export interface ImageItem {
     focal?: { x: number; y: number };

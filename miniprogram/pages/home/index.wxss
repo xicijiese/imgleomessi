@@ -397,3 +397,16 @@
 .photos-heading .menus{width:0;min-width:0;height:64rpx;line-height:64rpx}
 .photos-heading .menu{height:64rpx;line-height:64rpx;padding:0 12rpx!important;vertical-align:top}
 .notice-close{display:flex;align-items:center;justify-content:center;width:100%!important;min-height:88rpx;line-height:1.4;text-align:center}
+.social-modal{display:flex;flex-direction:column;overflow:hidden}
+.social-modal .modal-title{flex:none;margin-bottom:16rpx}
+.social-hint{display:block;flex:none;font-size:24rpx;line-height:1.6;color:var(--muted);margin-bottom:28rpx}
+.social-list{min-height:0;max-height:48vh}
+.social-row{display:flex;align-items:center;gap:20rpx;padding:26rpx 0;border-top:1rpx solid var(--line)}
+.social-icon{display:flex;align-items:center;justify-content:center;flex:none;width:80rpx;height:80rpx;border-radius:20rpx;overflow:hidden;background:var(--surface)}
+.social-icon image{width:100%;height:100%}
+.social-icon .social-default-icon{width:42rpx;height:42rpx}
+.social-info{flex:1;min-width:0}
+.social-platform{display:block;font-size:24rpx;color:var(--muted);margin-bottom:4rpx}
+.social-account{display:block;font-size:28rpx;line-height:1.5;word-break:break-all}
+.social-copy{display:flex;align-items:center;justify-content:center;flex:none;width:96rpx!important;min-height:88rpx;line-height:1.4;border:1rpx solid var(--line);border-radius:18rpx;background:var(--surface);font-size:26rpx}
+.social-modal .notice-close{flex:none;margin-top:24rpx!important}

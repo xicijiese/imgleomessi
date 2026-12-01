@@ -1,5 +1,5 @@
 import { friendShare } from '../../utils/shares';
-import { HomePayload, PhotoItem, Target, waterfall } from '../../utils/home';
+import { HomePayload, PhotoItem, SocialDialog, Target, waterfall } from '../../utils/home';
 import { getJson, RequestError } from '../../utils/request';
 import { localPreviewImage } from '../../utils/local-preview-image';
 
@@ -23,6 +23,7 @@ Page({
         navHeight: 44,
         capsuleWidth: 100,
         notice: null as { title: string; body: string } | null,
+        social: null as SocialDialog | null,
     },
     _request: null as ReturnType<typeof getJson<HomePayload>> | null,
     _ticket: 0,
@@ -60,7 +61,7 @@ Page({
     onHide() { if (typeof getApp === 'function') getApp().globalData?.shareVisitVisibility?.(false);
         this._ticket++;
         this._request?.abort();
-        this.setData({ visible: false, loading: false, menuBusy: false, notice: null });
+        this.setData({ visible: false, loading: false, menuBusy: false, notice: null, social: null });
     },
     onUnload() { if (typeof getApp === 'function') getApp().globalData?.shareVisitVisibility?.(false);
         this._ticket++;
@@ -197,6 +198,10 @@ Page({
     openTarget(event: WechatMiniprogram.TouchEvent) {
         const target = event.currentTarget.dataset.target as Target | undefined;
         if (!target) return;
+        if (target.page === 'SOCIAL' && target.dialog) {
+            this.setData({ social: target.dialog, notice: null });
+            return;
+        }
         if (target.page === 'WEB' && target.url) { wx.navigateTo({ url: '/pages/web/index?url=' + encodeURIComponent(target.url) }); return; }
         if (target?.page === 'M09') { wx.navigateTo({ url: '/pages/login/index' }); return; }
         if (target?.page === 'M05') { wx.navigateTo({ url: '/pages/me/index' }); return; }
@@ -217,6 +222,20 @@ Page({
         }
         // 逐页接入正式路由，不创建空页面，也不把未实现目标跳到WEB。
         wx.showToast({ title: '该页面尚在开发中', icon: 'none' });
+    },
+    closeSocial() { this.setData({ social: null }); },
+    copySocial(event: WechatMiniprogram.TouchEvent) {
+        const item = this.data.social?.items[Number(event.currentTarget.dataset.index)];
+        if (!item?.account) return;
+        wx.setClipboardData({
+            data: item.account,
+            success: () => { if (this.data.visible && this.data.social) wx.showToast({ title: '已复制', icon: 'success' }); },
+            fail: () => { if (this.data.visible && this.data.social) wx.showToast({ title: '复制失败，请重试', icon: 'none' }); },
+        });
+    },
+    socialIconError(event: WechatMiniprogram.ImageError) {
+        const index = Number(event.currentTarget.dataset.index);
+        if (this.data.social?.items[index]) this.setData({ [`social.items[${index}].icon_url`]: null });
     },
     search(event: WechatMiniprogram.InputConfirm) {
         wx.navigateTo({ url: '/pages/gallery/index?q=' + encodeURIComponent(event.detail.value.trim().slice(0, 80)) });

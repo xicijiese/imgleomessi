@@ -12,6 +12,15 @@ class MiniHomeSettings
 {
     public const TARGETS = ['M02' => '图库', 'M03' => '相册', 'M04' => '专题列表', 'M06' => '图片详情', 'M08' => '专题详情', 'M25' => '关于本站', 'M25-recruit' => '招募共建者', 'M26' => '时间线', 'WEB' => '外部网页'];
 
+    public const SHORTCUT_TARGETS = self::TARGETS + ['SOCIAL' => '社交媒体弹窗'];
+
+    public const SOCIAL_ITEMS = [
+        ['platform' => '微博', 'account' => '家里有八个金球', 'enabled' => true],
+        ['platform' => '小红书', 'account' => '梅西中文网', 'enabled' => true],
+        ['platform' => 'B站', 'account' => '梅西中文网', 'enabled' => true],
+        ['platform' => '梅西中文网', 'account' => 'www.leomessi.cn', 'enabled' => true],
+    ];
+
     public function defaults(): array
     {
         return [
@@ -123,7 +132,7 @@ class MiniHomeSettings
             $rules['config.'.$section] = ['present', 'array', 'max:'.$max];
             $keys = match ($section) {
                 'banners' => 'photo_id,image_key,target,resource,external_url,title,enabled,x,y,start,end',
-                'shortcuts' => 'title,target,resource,external_url,icon_key,enabled',
+                'shortcuts' => 'title,target,resource,external_url,icon_key,enabled,social_title,social_items',
                 'notices' => 'title,body,start,end,enabled',
                 'topics' => 'slug,enabled',
                 'menus' => 'title,category_id,enabled',
@@ -151,7 +160,14 @@ class MiniHomeSettings
             'config.shortcuts.*.external_url' => ['nullable', 'string', 'max:2048'],
             'config.shortcuts.*.icon_key' => ['nullable', 'string', 'regex:~^settings/mini-shortcuts/[0-9a-f-]{36}\.webp$~D'],
             'config.banners.*.resource' => ['nullable', 'string', 'max:128'],
-            'config.shortcuts.*.target' => ['nullable', Rule::in(array_keys(self::TARGETS))],
+            'config.shortcuts.*.target' => ['nullable', Rule::in(array_keys(self::SHORTCUT_TARGETS))],
+            'config.shortcuts.*.social_title' => ['nullable', 'string', 'max:30'],
+            'config.shortcuts.*.social_items' => ['nullable', 'array', 'max:20'],
+            'config.shortcuts.*.social_items.*' => ['array:platform,account,icon_key,enabled'],
+            'config.shortcuts.*.social_items.*.platform' => ['nullable', 'string', 'max:30'],
+            'config.shortcuts.*.social_items.*.account' => ['nullable', 'string', 'max:160'],
+            'config.shortcuts.*.social_items.*.enabled' => ['required', 'boolean'],
+            'config.shortcuts.*.social_items.*.icon_key' => ['nullable', 'string', 'regex:~^settings/mini-shortcuts/[0-9a-f-]{36}\.webp$~D'],
             'config.shortcuts.*.resource' => ['nullable', 'string', 'max:128'],
             'config.topics.*.slug' => ['nullable', 'string', 'max:128'],
             'config.menus.*.category_id' => ['nullable', 'integer', 'min:1'],
@@ -160,6 +176,18 @@ class MiniHomeSettings
             'config.notices.*.end' => ['nullable', 'date_format:Y-m-d H:i'],
         ];
         $config = Validator::make(['config' => $config], $rules, [
+            'config.shortcuts.*.social_title.string' => '弹窗标题必须为文字。',
+            'config.shortcuts.*.social_title.max' => '弹窗标题不能超过30个字符。',
+            'config.shortcuts.*.social_items.array' => '社交媒体列表格式无效。',
+            'config.shortcuts.*.social_items.max' => '每个弹窗最多配置20项社交媒体。',
+            'config.shortcuts.*.social_items.*.array' => '社交媒体项目格式无效。',
+            'config.shortcuts.*.social_items.*.platform.string' => '平台名称必须为文字。',
+            'config.shortcuts.*.social_items.*.platform.max' => '平台名称不能超过30个字符。',
+            'config.shortcuts.*.social_items.*.account.string' => '账号名或网址必须为文字。',
+            'config.shortcuts.*.social_items.*.account.max' => '账号名或网址不能超过160个字符。',
+            'config.shortcuts.*.social_items.*.enabled.required' => '请选择社交媒体启用状态。',
+            'config.shortcuts.*.social_items.*.enabled.boolean' => '社交媒体启用状态无效。',
+            'config.shortcuts.*.social_items.*.icon_key.regex' => '请使用后台上传的社交媒体图标。',
             'config.shortcuts.*.icon_key.regex' => '请使用后台上传的入口图标，不支持外部地址或其他文件。',
             'config.notices.*.start.date_format' => '公告开始时间请使用有效的“年-月-日 时:分”格式。',
             'config.notices.*.end.date_format' => '公告结束时间请使用有效的“年-月-日 时:分”格式。',
@@ -197,6 +225,16 @@ class MiniHomeSettings
         }
         foreach (['banners', 'shortcuts'] as $key) {
             foreach ($enabled($key) as $row) {
+                if ($key === 'shortcuts' && ($row['target'] ?? '') === 'SOCIAL') {
+                    $invalid(blank($row['social_title'] ?? null), '请填写社交媒体弹窗标题。');
+                    $items = collect($row['social_items'] ?? [])->where('enabled', true);
+                    $invalid($items->isEmpty(), '社交媒体弹窗请至少启用一个账号。');
+                    foreach ($items as $item) {
+                        $invalid(blank($item['platform'] ?? null) || blank($item['account'] ?? null), '请填写启用的社交媒体平台名称和账号名或网址。');
+                        $invalid(filled($item['icon_key'] ?? null) && ! app(MiniBannerMedia::class)->url($item['icon_key']), '社交媒体图标不存在，请重新上传或移除。');
+                    }
+                    continue;
+                }
                 if ($key === 'banners' && blank($row['target'] ?? null)) {
                     $invalid(filled(($row['target'] ?? '') === 'WEB' ? ($row['external_url'] ?? null) : ($row['resource'] ?? null)), '不跳转的轮播不能保留关联目标。');
                     continue;

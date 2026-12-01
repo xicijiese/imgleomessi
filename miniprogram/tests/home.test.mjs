@@ -66,6 +66,42 @@ function requests() {
     return { ...exports, calls, storage, setOrigin(value) { origin = value; } };
 }
 
+test('社交媒体入口打开弹窗，复制当前账号并处理失败，关闭后不再复制', () => {
+    let page; const copies = [], toasts = [], routes = [];
+    compile('../pages/home/index.ts', { Page: value => page = value, require: () => ({}), wx: {
+        navigateTo: value => routes.push(value.url), showToast: value => toasts.push(value.title),
+        setClipboardData: value => copies.push(value),
+    } });
+    page.data = { ...page.data, visible: true };
+    page.setData = values => Object.assign(page.data, values);
+    const dialog = { title: '社交媒体', items: [{ platform: '微博', account: '家里有八个金球' }, { platform: '网站', account: 'www.leomessi.cn' }] };
+    page.openTarget({ currentTarget: { dataset: { target: { page: 'SOCIAL', dialog } } } });
+    assert.equal(page.data.social.title, '社交媒体');
+    assert.equal(routes.length, 0);
+    page.copySocial({ currentTarget: { dataset: { index: 0 } } });
+    assert.equal(copies[0].data, '家里有八个金球'); copies[0].success();
+    assert.equal(toasts.at(-1), '已复制');
+    page.copySocial({ currentTarget: { dataset: { index: 1 } } });
+    assert.equal(copies[1].data, 'www.leomessi.cn'); copies[1].fail();
+    assert.equal(toasts.at(-1), '复制失败，请重试');
+    page.closeSocial();
+    assert.equal(page.data.social, null);
+    page.copySocial({ currentTarget: { dataset: { index: 0 } } });
+    assert.equal(copies.length, 2);
+});
+
+test('首页离开时关闭社交媒体弹窗，复制回调不再弹提示', () => {
+    let page; const toasts = []; let pending;
+    compile('../pages/home/index.ts', { Page: value => page = value, require: () => ({}), wx: {
+        setClipboardData: value => pending = value, showToast: value => toasts.push(value),
+    } });
+    page.data = { ...page.data, visible: true, social: { title: '社交媒体', items: [{ platform: '微博', account: '家里有八个金球' }] } };
+    page.setData = values => Object.assign(page.data, values);
+    page.copySocial({ currentTarget: { dataset: { index: 0 } } });
+    page.onHide(); pending.success();
+    assert.equal(page.data.social, null); assert.equal(toasts.length, 0);
+});
+
 test('游客读取不携带凭据，成功返回公开数据', async () => {
     const env = requests();
     env.storage.set('mini_token', 'not-for-public');
