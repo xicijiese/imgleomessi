@@ -12,6 +12,29 @@ class MiniCommentsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_mini_comments_replies_and_pending_use_beijing_time_without_changing_stored_dates(): void
+    {
+        config(['app.timezone' => 'UTC']);
+        $photo = Photo::create(['title' => '时区测试', 'status' => 'published', 'published_at' => now()]);
+        $user = User::factory()->create();
+        $base = ['user_id' => $user->id, 'photo_id' => $photo->id, 'content' => '评论时间', 'status' => 'published'];
+        $root = Comment::create($base);
+        $root->forceFill(['created_at' => '2026-12-01 02:53:00'])->save();
+        $reply = Comment::create([...$base, 'parent_id' => $root->id]);
+        $reply->forceFill(['created_at' => '2026-11-30 18:53:00'])->save();
+        $url = '/api/mini/v1/photos/'.$photo->uuid.'/comments';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.data.0.created_at', '2026-12-01 10:53');
+        $this->getJson($url.'?parent='.$root->id)->assertOk()->assertJsonPath('data.data.0.created_at', '2026-12-01 02:53');
+        $pending = Comment::create([...$base, 'status' => 'pending']);
+        $pending->forceFill(['created_at' => '2026-12-01 02:53:00'])->save();
+        $this->loginMini($user);
+        $this->getJson('/api/mini/v1/auth/photos/'.$photo->uuid.'/comments')->assertOk()->assertJsonPath('data.pending.0.created_at', '2026-12-01 10:53');
+        $this->assertSame('2026-12-01 02:53:00', $root->fresh()->getRawOriginal('created_at'));
+        $this->assertSame('2026-11-30 18:53:00', $reply->fresh()->getRawOriginal('created_at'));
+        $web = app(\App\Services\PublicCommentThreads::class)->page($photo, \Illuminate\Http\Request::create('/'));
+        $this->assertSame('2026-12-01 02:53', $web['data'][0]['created_at']);
+    }
+
     public function test_only_owner_sees_recent_pending_and_hidden_parent_replies_stay_private(): void
     {
         $photo = Photo::create(['title' => '讨论', 'status' => 'published', 'published_at' => now()]);

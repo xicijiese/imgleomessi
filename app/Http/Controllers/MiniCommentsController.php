@@ -55,7 +55,7 @@ class MiniCommentsController extends Controller
             $result['pending_total'] = (clone $pending)->count();
             $result['pending'] = $pending->latest('id')->limit(10)->get()->map(fn ($c) => [
                 'id' => $c->id, 'text' => CommentStickers::scanText($c->content),
-                'created_at' => $c->created_at?->format('Y-m-d H:i'), 'is_reply' => $c->parent_id !== null,
+                'created_at' => $c->created_at?->copy()->setTimezone('Asia/Shanghai')->format('Y-m-d H:i'), 'is_reply' => $c->parent_id !== null,
             ])->all();
         }
         foreach ($result['data'] as &$item) {

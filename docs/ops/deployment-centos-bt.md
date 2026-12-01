@@ -1,3 +1,11 @@
+## 2026-12-01致谢墙头像＋评论北京时间合并更新
+
+使用最新13文件清单`.scratch/artifacts/mini-thanks-time-release-20261201.txt`，已包含下方头像10文件及评论接口/共享序列化/测试3文件。选择性暂存/提交推送后按既有备份、生产快进更新、配置/视图缓存与PHP-FPM刷新流程执行；无迁移/.env/依赖变化。评论单项纯后端，但本批头像需要上传新原生体验版。复验致谢头像及评论北京时间，跨日日期应正确；不修改历史数据库时间，不改全站timezone，不重复提交评论。
+
+## 2026-12-01致谢墙头像修复增量更新
+
+基于383ef97，本次10文件清单`.scratch/artifacts/mini-thanks-avatar-release-20261201.txt`，复用下方选择性暂存、提交推送、生产备份/快进更新及清视图/刷新PHP-FPM步骤；无依赖、迁移、WEB构建、.env变更。新增接口头像＋原生渲染，必须上传递增版本并设新体验版。仅复验致谢墙真实头像、无图兜底、刷新后更新，不需要重新上传用户头像/解绑账号。尚未代部署或手机验收。
+
 ## 2026-12-01社交媒体弹窗增量更新
 
 用户确认V2后已接入快捷入口SOCIAL去向；本批14文件清单`.scratch/artifacts/mini-social-dialog-release-20261201.txt`。不混入其他插件/ZIP或.scratch；清单文件仅作本机选择性暂存输入，不需提交自身。沿用下方main检查、git add --pathspec-from-file、提交推送、生产代码与.env备份、快进更新、以www执行config:cache/view:clear/queue:restart、PHP-FPM刷新及恢复流程。无依赖、迁移、WEB构建或.env变更。

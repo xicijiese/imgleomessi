@@ -41,16 +41,16 @@ class MiniSupportersTest extends TestCase
         $response = $this->getJson('/api/mini/v1/supporters')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonCount(1, 'data.items')->assertJsonPath('data.total', 1)->assertJsonPath('data.items.0.display_name', '公开支持昵称')
             ->assertJsonPath('data.items.0.roles.0', '月度守护者');
-        $this->assertSame(['id', 'display_name', 'roles', 'date'], array_keys($response->json('data.items.0')));
+        $this->assertSame(['id', 'display_name', 'avatar_url', 'roles', 'date'], array_keys($response->json('data.items.0')));
         foreach (['private@example.invalid', '13900000001', '隐藏支持者', '零记录', '停用用户', '受限用户', 'amount', 'order', 'payment', 'user_id'] as $private) $this->assertStringNotContainsString($private, $response->getContent());
     }
 
     public function test_multiple_public_identities_are_merged_and_each_visibility_preference_is_independent(): void
     {
-        $user = $this->supporter([], ['badge_level' => 'gold']);
+        $user = $this->supporter(['avatar_url' => 'avatars/contributor.webp'], ['badge_level' => 'gold']);
         $contributor = ContributorProfile::create(['user_id' => $user->id, 'display_name' => '共建公开昵称', 'is_public' => true, 'granted_at' => now(), 'bio' => '不下发额外介绍', 'role_before_grant' => 'user']);
         $this->getJson('/api/mini/v1/supporters')->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.display_name', '共建公开昵称')
-            ->assertJsonPath('data.items.0.roles', ['档案共建者', '年度守护者'])->assertDontSee('不下发额外介绍');
+            ->assertJsonPath('data.items.0.roles', ['档案共建者', '年度守护者'])->assertJsonPath('data.items.0.avatar_url', url($user->avatar))->assertDontSee('不下发额外介绍');
         $user->supporterProfile()->update(['show_publicly' => false]);
         $this->getJson('/api/mini/v1/supporters')->assertJsonPath('data.items.0.roles', ['档案共建者']);
         $contributor->update(['is_public' => false]);
@@ -59,6 +59,20 @@ class MiniSupportersTest extends TestCase
         $this->getJson('/api/mini/v1/supporters')->assertJsonPath('data.items.0.display_name', '公开支持昵称')->assertJsonPath('data.items.0.roles', ['年度守护者']);
         $contributor->update(['is_public' => true, 'revoked_at' => now()]);
         $this->getJson('/api/mini/v1/supporters')->assertJsonPath('data.items.0.roles', ['年度守护者']);
+    }
+
+    public function test_wall_returns_current_account_avatar_and_refresh_reflects_changes_without_exposing_hidden_users(): void
+    {
+        $user = $this->supporter(['avatar_url' => 'avatars/current.webp']);
+        $this->getJson('/api/mini/v1/supporters')->assertOk()
+            ->assertJsonPath('data.items.0.avatar_url', url($user->fresh()->avatar));
+        $user->update(['avatar_url' => 'avatars/updated.webp']);
+        $this->getJson('/api/mini/v1/supporters')->assertJsonPath('data.items.0.avatar_url', url($user->fresh()->avatar));
+        $user->update(['avatar_url' => null]);
+        $this->getJson('/api/mini/v1/supporters')->assertJsonPath('data.items.0.avatar_url', null);
+        $user->update(['avatar_url' => 'avatars/private.webp']);
+        $user->supporterProfile()->update(['show_publicly' => false]);
+        $this->getJson('/api/mini/v1/supporters')->assertJsonCount(0, 'data.items')->assertDontSee('private.webp');
     }
 
     public function test_expired_and_permanent_support_follow_existing_rules_without_changing_website_labels(): void

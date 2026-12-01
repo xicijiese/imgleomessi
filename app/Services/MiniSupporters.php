@@ -41,6 +41,7 @@ class MiniSupporters
             if ($supporter) $roles[] = $user->isSupporter() ? $this->supportLabel($supporter->badge_level) : '历史支持者';
             return ['id' => $contributor ? 'contributor-'.$contributor->id : 'supporter-'.$supporter->id,
                 'display_name' => $contributor ? ($contributor->display_name ?: $user->name) : $supporter->displayName(),
+                'avatar_url' => filled($user->avatar_url) ? url($user->avatar) : null,
                 'roles' => $roles,
                 'date' => ($contributor ? $contributor->granted_at : $supporter->last_supported_at)?->format('Y-m-d')];
         })->values(), 'total' => $rows->total(), 'page' => $rows->currentPage(), 'has_more' => $rows->hasMorePages()];

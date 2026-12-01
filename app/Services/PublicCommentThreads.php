@@ -41,12 +41,14 @@ class PublicCommentThreads
             ->where('photo_id', $photo->id)
             ->whereIn('id', $items->concat($replies)->map(fn ($c) => $c->meta['reply_to_id'] ?? null)->filter())
             ->with('user:id,name')->get()->keyBy('id');
-        $serialize = function (Comment $c) use ($accounts, $replyTargets) {
+        $serialize = function (Comment $c) use ($accounts, $replyTargets, $mini) {
             $u = $c->user;
             $active = $u && ! $u->isBanned() && $u->status === 'active';
+            // 小程序直接显示此文本；仅输出时转换北京时间，保留数据库与WEB原有口径。
+            $createdAt = $mini ? $c->created_at?->copy()->setTimezone('Asia/Shanghai') : $c->created_at;
             $supporter = $active && $u->supporterProfile?->show_publicly && ($u->supporter_until?->isFuture() || (bool) ($accounts->get($u->id)?->legacy_permanent ?? false) || (! $accounts->has($u->id) && $u->supporter_until === null));
 
-            return ['id' => $c->id, 'user_name' => $u?->name ?? '用户', 'content' => $c->content, 'created_at' => $c->created_at?->format('Y-m-d H:i'), 'liked' => (bool) $c->viewer_liked, 'like_count' => $c->like_count, 'reply_to' => $replyTargets->get($c->meta['reply_to_id'] ?? null)?->user?->name, 'author' => ['name' => $u?->name ?? '用户', 'avatar' => $active ? $u->avatar : null, 'url' => $active && $u->profile_public ? '/users/'.$u->id : null, 'identities' => array_values(array_filter([$supporter ? '网站守护者' : null, $active && $u->contributorProfile?->is_public && $u->contributorProfile->revoked_at === null ? '档案共建者' : null])), 'badges' => $active ? $u->userBadges->filter(fn ($b) => $b->badge?->is_active)->map(fn ($b) => ['id' => $b->badge->id, 'name' => $b->badge->name, 'icon_key' => $b->badge->icon_key, 'color' => $b->badge->color, 'image_url' => $b->badge->image_url])->values()->all() : []]];
+            return ['id' => $c->id, 'user_name' => $u?->name ?? '用户', 'content' => $c->content, 'created_at' => $createdAt?->format('Y-m-d H:i'), 'liked' => (bool) $c->viewer_liked, 'like_count' => $c->like_count, 'reply_to' => $replyTargets->get($c->meta['reply_to_id'] ?? null)?->user?->name, 'author' => ['name' => $u?->name ?? '用户', 'avatar' => $active ? $u->avatar : null, 'url' => $active && $u->profile_public ? '/users/'.$u->id : null, 'identities' => array_values(array_filter([$supporter ? '网站守护者' : null, $active && $u->contributorProfile?->is_public && $u->contributorProfile->revoked_at === null ? '档案共建者' : null])), 'badges' => $active ? $u->userBadges->filter(fn ($b) => $b->badge?->is_active)->map(fn ($b) => ['id' => $b->badge->id, 'name' => $b->badge->name, 'icon_key' => $b->badge->icon_key, 'color' => $b->badge->color, 'image_url' => $b->badge->image_url])->values()->all() : []]];
         };
 
         return ['data' => $items->map(function ($c) use ($root, $replies, $serialize) {
