@@ -3,19 +3,23 @@ import { apiOrigin } from '../../utils/config';
 import { hasAccount } from '../../utils/interactions';
 import { getJson, RequestError } from '../../utils/request';
 import { Profile, validProfile, saveProfile, savePhone, startEmail, uploadProfile, PendingEmail } from '../../utils/profile';
+import { AvatarCrop, startCrop, cropBounds, zoomCrop, cropRegion } from '../../utils/avatar-crop';
 
 Page({
     ignoreTap() {},
     data: { theme: 'dark', top: 24, navHeight: 44, capsuleWidth: 100, guest: true, loading: false, error: '', feedback: '', busy: false,
         profile: null as Profile | null, name: '', bio: '', public: false, removeAvatar: false, avatarFailed: false,
-        phoneLabel: '', emailLabel: '', dirty: false, needsReload: false, contactOpen: false, contactBusy: false, contactPassword: '', contactPhone: '', contactFeedback: '', contactKind: 'phone', avatarPath: '', pendingEmail: '' },
+        phoneLabel: '', emailLabel: '', dirty: false, needsReload: false, contactOpen: false, contactBusy: false, contactPassword: '', contactPhone: '', contactFeedback: '', contactKind: 'phone', avatarPath: '', avatarPreparing: false, cropOpen: false, cropPath: '', cropSide: 300, cropWidth: 0, cropHeight: 0, cropX: 0, cropY: 0, cropZoom: 1, cropPixels: 0, cropFeedback: '', pendingEmail: '' },
     _active: true, _ticket: 0, _owner: '', _read: null as ReturnType<typeof getJson<Profile>> | null, _write: null as ReturnType<typeof saveProfile> | null, _contact: null as ReturnType<typeof savePhone> | null, _contactTicket: 0, _avatarTicket: 0, _email: null as ReturnType<typeof startEmail> | null,
     _choosingAvatar: false, _resumeAvatar: false,
+    _crop: null as AvatarCrop | null, _cropPath: '',
+    _cropOffset: null as { left: number; top: number } | null,
+    _gesture: null as { crop: AvatarCrop; x: number; y: number; distance: number } | null,
     owner() { return hasAccount() ? apiOrigin() + '|' + String(wx.getStorageSync('mini_token')) : ''; },
     onLoad() { const c = wx.getMenuButtonBoundingClientRect(), s = wx.getWindowInfo(); this.setData({ top: s.statusBarHeight, navHeight: Math.max(44, (c.top - s.statusBarHeight) * 2 + c.height), capsuleWidth: s.windowWidth - c.left + 8 }); },
     onShow() { this._active = true; const theme = (wx.getStorageSync('mini_theme') || wx.getStorageSync('mini_default_theme')) === 'light' ? 'light' : 'dark'; this.setData({ theme }); wx.setNavigationBarColor({ frontColor: theme === 'light' ? '#000000' : '#ffffff', backgroundColor: theme === 'light' ? '#fffdf7' : '#171717' }); const resume = this._resumeAvatar; this._resumeAvatar = false; if (resume && this._owner === this.owner()) return; void this.load(); },
     onHide() { if (this._choosingAvatar) { this._resumeAvatar = true; this.setData({ contactPassword: '' }); return; } this.stop(); }, onUnload() { this.stop(); },
-    clear() { this.setData({ profile: null, name: '', bio: '', public: false, removeAvatar: false, phoneLabel: '', emailLabel: '', dirty: false, feedback: '', busy: false, loading: false, needsReload: false, contactOpen: false, contactBusy: false, contactPassword: '', contactPhone: '', contactFeedback: '', avatarPath: '', pendingEmail: '' }); },
+    clear() { this._crop = null; this._cropPath = ''; this._cropOffset = null; this._gesture = null; this.setData({ profile: null, name: '', bio: '', public: false, removeAvatar: false, phoneLabel: '', emailLabel: '', dirty: false, feedback: '', busy: false, loading: false, needsReload: false, contactOpen: false, contactBusy: false, contactPassword: '', contactPhone: '', contactFeedback: '', avatarPath: '', avatarPreparing: false, cropOpen: false, cropPath: '', cropFeedback: '', pendingEmail: '' }); },
     stop() { this._active = false; this._choosingAvatar = false; this._resumeAvatar = false; this._ticket++; this._read?.abort(); this._write?.abort(); this._contactTicket++; this._contact?.abort(); this._email?.abort(); this._avatarTicket++; this.clear(); },
     current(ticket: number, owner: string) { return this._active && this._ticket === ticket && owner === this.owner(); },
     accept(profile: Profile) {
@@ -35,7 +39,7 @@ Page({
     visibility(event: WechatMiniprogram.SwitchChange) { if (this.data.busy || this._owner !== this.owner() || !this.data.profile) return; this.setData({ public: event.detail.value }); this.changed(); },
     changed() { const p = this.data.profile; this.setData({ dirty: !!p && (this.data.name !== p.name || this.data.bio !== (p.profile_bio || '') || this.data.public !== p.profile_public || this.data.removeAvatar || !!this.data.avatarPath) }); },
     async save() {
-        if (this.data.busy || this.data.contactOpen || !this.data.profile || this.data.needsReload) return;
+        if (this.data.busy || this.data.avatarPreparing || this.data.cropOpen || this.data.contactOpen || !this.data.profile || this.data.needsReload) return;
         const owner = this.owner(); if (!owner || owner !== this._owner) { this.clear(); this.setData({ guest: !owner }); return; }
         if (!this.data.name.trim() || Array.from(this.data.name).length > 255 || Array.from(this.data.bio).length > 240) { this.setData({ feedback: '请填写昵称（最多255字），简介最多240字。' }); return; }
         const ticket = ++this._ticket; this.setData({ busy: true, feedback: '' });
@@ -51,7 +55,7 @@ Page({
     },
     reload() { if (this.data.busy) return; if (!this.data.dirty) { void this.load(); return; } wx.showModal({ title: '重新读取资料', content: '这会放弃当前未保存的修改，读取最新资料。', confirmText: '重新读取', success: r => { if (r.confirm && this._active) void this.load(); } }); },
     avatar() {
-        if (this.data.busy || !this.data.profile || this._owner !== this.owner()) return;
+        if (this.data.busy || this.data.avatarPreparing || this.data.cropOpen || !this.data.profile || this._owner !== this.owner()) return;
         const owner = this.owner(); wx.showActionSheet({ itemList: ['选择图片', '恢复默认头像'], success: r => {
             if (!this._active || this.data.busy || owner !== this.owner()) return;
             if (r.tapIndex === 0) { this.chooseAvatar(); return; }
@@ -59,17 +63,107 @@ Page({
         } });
     },
     chooseAvatar() {
-        if (this._choosingAvatar || this.data.busy || !this.data.profile || this._owner !== this.owner()) return;
+        if (this._choosingAvatar || this.data.avatarPreparing || this.data.cropOpen || this.data.busy || this.data.contactOpen || !this.data.profile || this._owner !== this.owner()) return;
         const owner=this.owner(), ticket=++this._avatarTicket; this._choosingAvatar = true;
         wx.chooseMedia({count:1,mediaType:['image'],sourceType:['album','camera'],success:r=>{
             const file=r.tempFiles[0];if(!file||!this._active||ticket!==this._avatarTicket||owner!==this.owner())return;
-            if(file.size>2*1024*1024){wx.showToast({title:'头像不能超过2MB',icon:'none'});return;}
-            wx.getImageInfo({src:file.tempFilePath,success:image=>{
-                if(!this._active||ticket!==this._avatarTicket||owner!==this.owner())return;
-                if(!['jpg','jpeg','png','webp'].includes(image.type.toLowerCase())||image.width<64||image.height<64||image.width>2048||image.height>2048){wx.showToast({title:'格式或图片尺寸不符合要求',icon:'none'});return;}
-                this.setData({avatarPath:file.tempFilePath,removeAvatar:false,avatarFailed:false});this.changed();
-            },fail:()=>{wx.showToast({title:'图片未能读取，请重新选择',icon:'none'});}});
+            this.setData({avatarPreparing:true,feedback:'正在处理头像…'});
+            this.prepareAvatar(file.tempFilePath,owner,ticket);
         },complete:()=>{if(ticket===this._avatarTicket)this._choosingAvatar=false;}});
+    },
+    prepareAvatar(path: string, owner: string, ticket: number) {
+        wx.getImageInfo({ src: path, success: image => {
+            if (!this._active || ticket !== this._avatarTicket || owner !== this.owner()) return;
+            if (!['jpg', 'jpeg', 'png', 'webp'].includes(image.type.toLowerCase()) || image.width < 64 || image.height < 64) {
+                this.setData({ avatarPreparing: false, feedback: `请选择JPG、PNG或WebP图片，宽和高均不能小于64像素（当前${image.width}×${image.height}）。` }); return;
+            }
+            const window = wx.getWindowInfo();
+            const side = Math.floor(Math.min(window.windowWidth - 48, Math.max(160, window.windowHeight - this.data.top - this.data.navHeight - 260)));
+            this._cropPath = path; this._crop = startCrop(image.width, image.height, side);
+            this.setData({ cropOpen: true, cropPath: path, cropSide: side, avatarPreparing: false, feedback: '', cropFeedback: '' }); this.renderCrop();
+            this._cropOffset = null;
+            wx.nextTick(() => wx.createSelectorQuery().in(this).select('.avatar-crop-stage').boundingClientRect().exec(result => {
+                if (this._active && ticket === this._avatarTicket && owner === this.owner() && this.data.cropOpen && result[0]) this._cropOffset = { left: result[0].left, top: result[0].top };
+            }));
+        }, fail: () => {
+            if (this._active && ticket === this._avatarTicket && owner === this.owner()) this.setData({ avatarPreparing: false, feedback: '图片未能读取，请重新选择。' });
+        } });
+    },
+    renderCrop() {
+        const crop = this._crop; if (!crop) return;
+        const region = cropRegion(crop);
+        this.setData({ cropWidth: crop.width * crop.scale, cropHeight: crop.height * crop.scale, cropX: crop.x, cropY: crop.y, cropZoom: crop.scale / crop.base, cropPixels: region.pixels, cropFeedback: region.pixels < 64 ? '当前取景不足64×64像素，请缩小图片或更换清晰图片。' : '' });
+    },
+    cropTouchStart(event: WechatMiniprogram.TouchEvent) {
+        if (!this._crop || !this._cropOffset || this.data.avatarPreparing) return;
+        const touches = event.touches;
+        if (!touches.length) { this._gesture = null; return; }
+        const a = touches[0], b = touches[1];
+        this._gesture = { crop: { ...this._crop }, x: b ? (a.clientX + b.clientX) / 2 : a.clientX, y: b ? (a.clientY + b.clientY) / 2 : a.clientY, distance: b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0 };
+    },
+    cropTouchMove(event: WechatMiniprogram.TouchEvent) {
+        const gesture = this._gesture; if (!gesture || !this._crop || this.data.avatarPreparing || !event.touches.length) return;
+        const a = event.touches[0], b = event.touches[1];
+        if (!!b !== (gesture.distance > 0)) { this.cropTouchStart(event); return; }
+        if (b) {
+            const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), cx = (a.clientX + b.clientX) / 2, cy = (a.clientY + b.clientY) / 2;
+            // 手指中心相对选框的位置从触摸坐标读取，避免页面顶部安全区影响缩放锚点。
+            const offsetX = this._cropOffset!.left, offsetY = this._cropOffset!.top;
+            this._crop = zoomCrop(gesture.crop, gesture.crop.scale / gesture.crop.base * distance / gesture.distance, gesture.x - offsetX, gesture.y - offsetY, cx - offsetX, cy - offsetY);
+        } else this._crop = cropBounds({ ...gesture.crop, x: gesture.crop.x + a.clientX - gesture.x, y: gesture.crop.y + a.clientY - gesture.y });
+        this.renderCrop();
+    },
+    cropZoom(event: WechatMiniprogram.SliderChange) {
+        if (!this._crop || this.data.avatarPreparing) return;
+        this._gesture = null; this._crop = zoomCrop(this._crop, event.detail.value); this.renderCrop();
+    },
+    resetCrop() {
+        if (!this._crop || this.data.avatarPreparing) return;
+        this._gesture = null; this._crop = startCrop(this._crop.width, this._crop.height, this._crop.side); this.renderCrop();
+    },
+    cancelCrop() {
+        this._avatarTicket++; this._crop = null; this._cropPath = ''; this._cropOffset = null; this._gesture = null;
+        this.setData({ cropOpen: false, cropPath: '', avatarPreparing: false, cropFeedback: '' });
+    },
+    confirmCrop() {
+        const crop = this._crop, owner = this.owner();
+        if (!crop || !this.data.cropOpen || this.data.avatarPreparing || !owner || owner !== this._owner) return;
+        const region = cropRegion(crop); if (region.pixels < 64) return;
+        const ticket = ++this._avatarTicket, path = this._cropPath;
+        const current = () => this._active && ticket === this._avatarTicket && owner === this.owner() && this.data.cropOpen;
+        this.setData({ avatarPreparing: true, cropFeedback: '' }); this._gesture = null;
+        let finished = false;
+        const fail = () => { if (finished) return; finished = true; clearTimeout(timer); if (current()) this.setData({ avatarPreparing: false, cropFeedback: '头像处理失败，请重试或取消后重新选择图片。' }); };
+        const timer = setTimeout(fail, 12000);
+        wx.createSelectorQuery().in(this).select('#avatar-crop-canvas').fields({ node: true, size: true }).exec(result => {
+            if (!current() || finished) { clearTimeout(timer); return; }
+            const canvas = result[0]?.node as WechatMiniprogram.Canvas | undefined;
+            if (!canvas) { fail(); return; }
+            canvas.width = region.pixels; canvas.height = region.pixels;
+            const image = canvas.createImage(); image.onerror = fail;
+            image.onload = () => {
+                if (!current() || finished) { clearTimeout(timer); return; }
+                try {
+                    const context = canvas.getContext('2d');
+                    context.fillStyle = '#fffdf7'; context.fillRect(0, 0, region.pixels, region.pixels);
+                    context.drawImage(image, region.x, region.y, region.size, region.size, 0, 0, region.pixels, region.pixels);
+                    wx.canvasToTempFilePath({ canvas, x: 0, y: 0, width: region.pixels, height: region.pixels, destWidth: region.pixels, destHeight: region.pixels, fileType: 'jpg', quality: 0.9, success: output => {
+                        if (!current() || finished) { clearTimeout(timer); return; }
+                        wx.getFileSystemManager().getFileInfo({ filePath: output.tempFilePath, success: file => {
+                            if (!current() || finished) { clearTimeout(timer); return; }
+                            if (!file.size || file.size > 2 * 1024 * 1024) { fail(); return; }
+                            wx.getImageInfo({ src: output.tempFilePath, success: info => {
+                                if (!current() || finished) { clearTimeout(timer); return; }
+                                if (info.width !== region.pixels || info.height !== region.pixels) { fail(); return; }
+                                finished = true; clearTimeout(timer); this._crop = null; this._cropPath = '';
+                                this.setData({ cropOpen: false, cropPath: '', avatarPreparing: false, avatarPath: output.tempFilePath, removeAvatar: false, avatarFailed: false, feedback: `头像已裁切为${region.pixels}×${region.pixels}像素，请保存资料。` }); this.changed();
+                            }, fail });
+                        }, fail });
+                    }, fail }, this);
+                } catch { fail(); }
+            };
+            image.src = path;
+        });
     },
     contact(event: WechatMiniprogram.TouchEvent) {
         if (this.data.busy || this.data.needsReload || !this.data.profile || this._owner !== this.owner()) return;
@@ -119,5 +213,5 @@ Page({
         this.setData(local ? { 'profile.avatar': local, avatarFailed: false } : { avatarFailed: true });
     }, login() { wx.navigateTo({ url: '/pages/login/index' }); },
     leave() { if (getCurrentPages().length > 1) wx.navigateBack(); else wx.redirectTo({ url: '/pages/me/index' }); },
-    back() { if (this.data.contactOpen && !this.data.contactBusy) { this.closeContact(); return; } if (!this.data.dirty && !this.data.busy && !this.data.contactBusy) { this.leave(); return; } wx.showModal({ title: '返回个人中心', content: this.data.busy || this.data.contactBusy ? '保存结果尚未确认，离开后请重新读取资料核对。' : '还有未保存的修改，确定放弃并返回吗？', confirmText: '返回', success: r => { if (r.confirm && this._active) this.leave(); } }); },
+    back() { if (this.data.cropOpen) { this.cancelCrop(); return; } if (this.data.contactOpen && !this.data.contactBusy) { this.closeContact(); return; } if (!this.data.dirty && !this.data.busy && !this.data.contactBusy) { this.leave(); return; } wx.showModal({ title: '返回个人中心', content: this.data.busy || this.data.contactBusy ? '保存结果尚未确认，离开后请重新读取资料核对。' : '还有未保存的修改，确定放弃并返回吗？', confirmText: '返回', success: r => { if (r.confirm && this._active) this.leave(); } }); },
 });
