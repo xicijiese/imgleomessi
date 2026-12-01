@@ -45,16 +45,24 @@ test('首次未关联展示补全，不在此时创建用户',async()=>{
  assert.equal(e.page.data.step,'complete');assert.equal(e.calls.length,1);assert.equal(e.storage.size,0);
 });
 test('首次补全提交当前协议ID，密码成功后清空，重复点击只提交一次',async()=>{
- const e=setup();Object.assign(e.page.data,{step:'complete',phone:'13800138000',password:'password',confirmation:'password'});
+ const e=setup();Object.assign(e.page.data,{step:'complete',name:'  我的微信昵称  ',phone:'13800138000',password:'password',confirmation:'password'});
  const work=e.page.submit();await e.page.submit();assert.equal(e.logins.length,1);
  e.logins[0].success({code:'fresh'});await tick();reply(e.calls[0],completion);await tick();
  assert.equal(e.calls[1].options.url.endsWith('/register'),true);assert.deepEqual(Array.from(e.calls[1].options.data.agreement_ids),[1,2]);
+ assert.equal(e.calls[1].options.data.name,'我的微信昵称');
  reply(e.calls[1],signed);await work;assert.equal(e.page.data.password,'');assert.equal(e.page.data.confirmation,'');
 });
 test('新密码按UTF8字节计算，超限不取微信身份，不静默截断',async()=>{
- const e=setup();Object.assign(e.page.data,{step:'complete',phone:'13800138000',password:'中'.repeat(25),confirmation:'中'.repeat(25)});
+ const e=setup();Object.assign(e.page.data,{step:'complete',name:'球迷',phone:'13800138000',password:'中'.repeat(25),confirmation:'中'.repeat(25)});
  await e.page.submit();assert.match(e.page.data.error,/72/);assert.equal(e.logins.length,0);
  assert.equal(e.auth.passwordBytes('中'.repeat(24)),72);assert.equal(e.auth.passwordBytes('😀'),4);
+});
+
+test('新注册昵称必填，平台填充与手输都提交用户选择的名字',async()=>{
+ const e=setup();Object.assign(e.page.data,{step:'complete',phone:'13800138000',password:'password',confirmation:'password'});
+ await e.page.submit();assert.match(e.page.data.error,/昵称/);assert.equal(e.logins.length,0);
+ e.page.input({currentTarget:{dataset:{field:'name'}},detail:{value:'微信候选昵称'}});assert.equal(e.page.data.name,'微信候选昵称');
+ for(const name of ['球'.repeat(31),'球迷\n昵称']){e.page.data.name=name;await e.page.submit();assert.match(e.page.data.error,/昵称/);assert.equal(e.logins.length,0);}
 });
 test('绑定原账号不用新密码长度规则，不覆盖原账号，成功返回原页面',async()=>{
  const e=setup('bind');Object.assign(e.page.data,{identifier:' user@example.com ',password:'x'.repeat(100),confirmed:true});

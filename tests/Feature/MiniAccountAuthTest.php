@@ -138,12 +138,13 @@ class MiniAccountAuthTest extends TestCase
         }
         $this->wechat('new-open');
         $challenge = $this->postJson('/api/mini/v1/auth/wechat', ['code' => 'new-code'])->assertOk()->json('data.challenge');
-        $result = $this->postJson('/api/mini/v1/auth/register', ['challenge' => $challenge, 'phone' => '13800138000',
+        $result = $this->postJson('/api/mini/v1/auth/register', ['challenge' => $challenge, 'name' => '  我的微信昵称  ', 'phone' => '13800138000',
             'password' => 'new-password', 'password_confirmation' => 'new-password', 'accepted' => true,
             'agreement_ids' => DB::table('mini_agreement_versions')->pluck('id')->all()])->assertOk()->assertJsonPath('data.state', 'authenticated');
         $this->withToken($result->json('data.token'))->getJson('/api/mini/v1/auth/me')->assertOk()->assertJsonPath('data.user.id', $result->json('data.user.id'));
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('mini_agreement_consents', 2);
+        $this->assertSame('我的微信昵称', User::firstOrFail()->name);
     }
 
     public function test_binding_change_and_stale_issue_version_are_rejected(): void

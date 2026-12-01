@@ -34,6 +34,7 @@ class MiniRegistrationTest extends TestCase
         $this->assertNull($user->phone_verified_at);
         $this->assertSame('mini', $user->registration_channel);
         $this->assertSame('user', $user->role);
+        $this->assertSame('新球迷', $user->name);
         $this->assertTrue(Hash::check('test-password', $user->password));
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('wechat_mini_bindings', 1);
@@ -119,6 +120,21 @@ class MiniRegistrationTest extends TestCase
     private function challenge(): string
     {
         return app(MiniLoginChallenges::class)->issue(['appid' => 'wx-test', 'openid' => 'open'], 'login')['challenge'];
+    }
+
+    public function test_nickname_validation_rejects_empty_long_and_control_characters_before_creating_account(): void
+    {
+        foreach (['', '  ', str_repeat('球', 31), "球迷\n昵称", "球迷\0"] as $name) {
+            try {
+                app(MiniRegistration::class)->register($this->challenge(), $this->input() + ['name' => $name]);
+                $this->fail('非法昵称不能创建账号');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey('name', $error->errors());
+                $this->assertStringNotContainsString('validation.', $error->getMessage());
+            }
+        }
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('wechat_mini_bindings', 0);
     }
 
     private function input(): array

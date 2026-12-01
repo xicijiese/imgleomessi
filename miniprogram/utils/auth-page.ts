@@ -11,7 +11,7 @@ export function authPage(mode: 'login' | 'bind') {
     return definePage({
         data: {
             mode, step: 'entry', theme: 'dark', top: 24, navHeight: 44, capsuleWidth: 100,
-            phone: '', identifier: '', password: '', confirmation: '', reveal: false, revealConfirmation: false,
+            name: '', phone: '', identifier: '', password: '', confirmation: '', reveal: false, revealConfirmation: false,
             agreed: false, confirmed: false, busy: false, error: '', agreementsError: '', agreementsLoading: false,
             agreements: [] as Agreement[], userName: '',
         },
@@ -89,7 +89,7 @@ export function authPage(mode: 'login' | 'bind') {
         },
         input(event: WechatMiniprogram.Input) {
             const field = String(event.currentTarget.dataset.field);
-            if (['phone', 'identifier', 'password', 'confirmation'].includes(field)) this.setData({ [field]: event.detail.value });
+            if (['name', 'phone', 'identifier', 'password', 'confirmation'].includes(field)) this.setData({ [field]: event.detail.value });
         },
         consent(event: WechatMiniprogram.CheckboxGroupChange) { this.setData({ agreed: event.detail.value.includes('agree'), error: '' }); },
         confirmBind(event: WechatMiniprogram.CheckboxGroupChange) { this.setData({ confirmed: event.detail.value.includes('bind'), error: '' }); },
@@ -135,6 +135,10 @@ export function authPage(mode: 'login' | 'bind') {
                 this.setData({ error: '请先阅读并同意当前用户协议和隐私政策；协议未就绪时暂不能注册。' }); return;
             }
             if (complete) {
+                const name = this.data.name.trim();
+                if (!name || Array.from(name).length > 30 || /[\x00-\x1f\x7f]/.test(this.data.name)) {
+                    this.setData({ error: '请选择微信昵称或填写昵称，最多30个字符，不能包含换行或控制字符。' }); return;
+                }
                 if (!/^1[3-9]\d{9}$/.test(this.data.phone.trim())) { this.setData({ error: '请填写有效的11位中国大陆手机号码。' }); return; }
                 if (Array.from(this.data.password).length < 8 || passwordBytes(this.data.password) > 72 || this.data.password.includes('\0')) {
                     this.setData({ error: '密码至少8个字符，最多72字节；中文通常占3字节，不可包含空字符。' }); return;
@@ -162,7 +166,7 @@ export function authPage(mode: 'login' | 'bind') {
                     request = authRequest<LoginResult>(mode === 'bind' ? 'bind' : 'register', mode === 'bind' ? {
                         challenge: result.challenge, identifier: this.data.identifier.trim(), password: this.data.password, ...consent,
                     } : {
-                        challenge: result.challenge, phone: this.data.phone.trim(), password: this.data.password,
+                        challenge: result.challenge, name: this.data.name.trim(), phone: this.data.phone.trim(), password: this.data.password,
                         password_confirmation: this.data.confirmation, accepted: this.data.agreed,
                         agreement_ids: this.data.agreements.map(item => item.id),
                     });

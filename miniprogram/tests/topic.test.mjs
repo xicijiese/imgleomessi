@@ -55,13 +55,13 @@ test('版本或专题标识错误不显示错相册，重试可恢复', async ()
     load = page.load(); pending[2].resolve(payload(['a'])); await load; assert.equal(page.data.error, ''); assert.equal(page.data.items[0].slug, 'a');
 });
 
-test('无关联相册保留专题导读，可展开收起且不出现图片区域', async () => {
+test('无关联内容保留专题导读，可展开收起和切换空图片页签', async () => {
     const { page, pending } = setup(); const load = page.load(); pending[0].resolve(payload([], 1, false)); await load;
     assert.ok(page.data.response.topic); assert.equal(page.data.items.length, 0);
     page.toggleDescription(); assert.equal(page.data.descriptionOpen, true);
     page.toggleDescription(); assert.equal(page.data.descriptionOpen, false);
-    const template = readFileSync(new URL('../pages/topic/index.wxml', import.meta.url), 'utf8');
-    assert.ok(template.includes('暂无关联相册')); assert.ok(!template.includes('openPhoto'));
+    page.switchTab({currentTarget:{dataset:{tab:'photos'}}});
+    assert.equal(page.data.activeTab,'photos'); assert.equal(page.data.photos.length,0);
 });
 
 test('发布配置变化时保留旧内容，重新加载从第一页使用新版本', async () => {
@@ -73,4 +73,24 @@ test('发布配置变化时保留旧内容，重新加载从第一页使用新�
     page.retryMore(); assert.equal(pending[2].params.page, 1); assert.equal(pending[2].params.config_version, undefined);
     pending[2].resolve({ ...payload(['b'], 1, false), config_version: 3 }); await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(page.data.response.config_version, 3); assert.equal(page.data.items.length, 1); assert.equal(page.data.reloadRequired, false);
+});
+
+test('专题照片独立翻页去重且切换保留相册，点击进入图片详情',async()=>{
+ const {page,pending,navigation}=setup();let work=page.load();
+ const first={...payload(['album-a'],1,false),topic:{slug:'champion',count:1,photo_count:3},photos:{data:[{id:'p1',title:'图片1'}],page:1,has_more:true,next_page:2}};
+ pending[0].resolve(first);await work;page.switchTab({currentTarget:{dataset:{tab:'photos'}}});
+ work=page.load(true);assert.equal(pending[1].params.photo_page,2);assert.equal(pending[1].params.page,1);
+ pending[1].reject(new Error('断网'));await work;assert.equal(page.data.photos.length,1);
+ work=page.load(true);assert.equal(pending[2].params.photo_page,2);
+ pending[2].resolve({...first,photos:{data:[{id:'p1',title:'图片1'},{id:'p2',title:'图片2'}],page:2,has_more:false,next_page:null}});await work;
+ assert.deepEqual(Array.from(page.data.photos,p=>p.id),['p1','p2']);assert.equal(page.data.items[0].slug,'album-a');
+ page.openPhoto({currentTarget:{dataset:{id:'p2'}}});assert.equal(navigation[0].url,'/pages/photo/index?id=p2');
+ page.switchTab({currentTarget:{dataset:{tab:'albums'}}});assert.equal(page.data.items.length,1);assert.equal(page.data.photos.length,2);
+});
+
+test('只有图片时默认图片页签，切页取消的迟到分页不能覆盖',async()=>{
+ const {page,pending}=setup();let work=page.load();const first={...payload([],1,false),topic:{slug:'champion',count:0,photo_count:2},photos:{data:[{id:'p1'}],page:1,has_more:true,next_page:2}};
+ pending[0].resolve(first);await work;assert.equal(page.data.activeTab,'photos');
+ work=page.load(true);page.switchTab({currentTarget:{dataset:{tab:'albums'}}});pending[1].resolve({...first,photos:{...first.photos,data:[{id:'late'}],page:2}});await work;
+ assert.deepEqual(Array.from(page.data.photos,p=>p.id),['p1']);assert.equal(page.data.activeTab,'albums');assert.equal(pending[1].aborted,true);
 });
