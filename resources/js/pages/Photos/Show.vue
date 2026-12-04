@@ -885,6 +885,7 @@ watch(
                     />
                 </div>
             </div>
+            <slot name="context-description" />
             <div class="detail-layout">
                 <div class="detail-viewer-column">
                     <figure class="detail-viewer">

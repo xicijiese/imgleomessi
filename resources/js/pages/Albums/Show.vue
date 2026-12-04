@@ -222,6 +222,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
                     <h1>{{ albumDetail.album.title }}</h1>
                 </div>
             </template>
+            <template #context-description>
+                <p
+                    v-if="albumDetail.album.description?.trim()"
+                    class="album-description"
+                >{{ albumDetail.album.description }}</p>
+            </template>
             <template #viewer-position>
                 <div class="album-position-controls">
                     <button
