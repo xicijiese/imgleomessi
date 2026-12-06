@@ -44,6 +44,19 @@ class PhotoBatchOrganizer
 
     /**
      * @param  Collection<int, Photo>  $photos
+     * @return array{updated: int}
+     */
+    public function addToAlbum(Collection $photos, int $albumId): array
+    {
+        foreach ($photos as $photo) {
+            $photo->albums()->syncWithoutDetaching([$albumId]);
+        }
+
+        return ['updated' => $photos->count()];
+    }
+
+    /**
+     * @param  Collection<int, Photo>  $photos
      * @param  array<int>  $categoryIds
      * @return array{updated: int, failed: int}
      */

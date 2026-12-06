@@ -27,6 +27,47 @@ class PhotoManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_bulk_add_to_album_preserves_existing_relations_and_only_changes_selected_photos(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        $existing = Album::create(['title' => '原有相册', 'slug' => 'bulk-album-existing']);
+        $target = Album::create(['title' => '目标相册', 'slug' => 'bulk-album-target']);
+        $category = Category::create(['name' => '原有分类', 'slug' => 'bulk-album-original']);
+        $photos = collect(['选中一', '选中二', '未选中'])->map(fn (string $title): Photo => Photo::create(['title' => $title]));
+        foreach ($photos as $photo) {
+            $photo->albums()->attach($existing);
+            $photo->categories()->attach($category);
+        }
+
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            Livewire::test(ManagePhotos::class)
+                ->selectTableRecords($photos->take(2)->pluck('id')->all())
+                ->callAction(TestAction::make('addToAlbum')->table()->bulk(), ['album_id' => $target->id])
+                ->assertHasNoActionErrors()
+                ->assertNotified('已为 2 张图片添加相册关联');
+        }
+
+        foreach ($photos->take(2) as $photo) {
+            $this->assertEqualsCanonicalizing([$existing->id, $target->id], $photo->albums()->pluck('albums.id')->all());
+            $this->assertSame([$category->id], $photo->categories()->pluck('categories.id')->all());
+            $this->assertSame('draft', $photo->fresh()->status);
+        }
+        $this->assertSame([$existing->id], $photos->last()->albums()->pluck('albums.id')->all());
+    }
+
+    public function test_bulk_add_to_album_requires_an_existing_album(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        $photo = Photo::create(['title' => '校验目标相册']);
+        foreach ([null, 999999] as $albumId) {
+            Livewire::test(ManagePhotos::class)
+                ->selectTableRecords([$photo->id])
+                ->callAction(TestAction::make('addToAlbum')->table()->bulk(), ['album_id' => $albumId])
+                ->assertHasActionErrors(['album_id']);
+        }
+        $this->assertSame(0, $photo->albums()->count());
+    }
+
     public function test_edit_hides_capture_time_and_preserves_historical_value(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
