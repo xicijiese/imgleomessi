@@ -10,6 +10,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        View::addNamespace('filament-native', base_path('vendor/filament/support/resources/views'));
+
         Table::configureUsing(fn (Table $table) => $table
             ->paginationPageOptions([20, 50, 100])
             ->defaultPaginationPageOption(20));

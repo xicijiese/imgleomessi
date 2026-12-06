@@ -3372,3 +3372,11 @@ Ctrl+F5后验收后台调整/完成排序入口，新相册置前及前台默认
 ## 2026-11-14 投稿与图片管理修复发布
 
 本轮包含投稿资格/待审导航徽标、仪表盘提醒、投稿自动上传/多选/新增标签/居中反馈、来源选填、发布分类必填、采纳自动公开、私有预览和默认审核原因、单张/批量删除及投稿重投去重占用修复、批量审核版本快照。新增PhotoDeletionService必须提交。无新依赖/数据库迁移，需npm run build并检查三入口manifest，public/build目录755文件644；artisan以www执行optimize/config/route/view缓存，重启网站PHP服务。本次ImportPhotoSubmission及服务有改动，必须在宝塔重启现有队列守护加载新代码，不修改原监听命令，避免沿用旧Worker使采纳仍草稿。恢复网站后验证投稿分类/标签自动上传/审核单条及批量后公开、受保护删除明确提示、已删图重投可采纳及导航计数。历史已采纳草稿不由本批自动批量公开，不重建缩略图，不操作旧失败队列。
+
+## 2026-12-06 全后台管理表格分页统一部署
+
+本批替代尚未提交的仅图片管理分页方案，发布AppServiceProvider.php、admin-layout.css、resources/views/vendor/filament/components/pagination/index.blade.php及AdminPaginationTest/PhotoManagementTest和本文。新Blade模板必须入库，不能只提交CSS；不提交前轮已取消的photos.blade.php或图片页专属跳转方法。开发进度文件混有其他未发布内容，按独立范围另行提交。
+
+先按明确文件清单提交并推送main。生产备份网站、进入/www/wwwroot/img.leomessi.cn，umask 022，git status --short检查，git rev-parse HEAD记录旧版本，再git fetch origin main及git diff --name-only HEAD..origin/main核对；保留未跟踪备份/验证文件，不强制覆盖本地修改。git pull --ff-only origin main后执行npm run build并确认构建成功，检查manifest中的app.ts、page-transitions.css、admin-layout.css三个入口；新模板需存在。构建目录755、文件644，以www执行PHP8.3 artisan optimize:clear、config:cache、route:cache、view:cache，任一步报错停止并排查；宝塔重启网站PHP8.3服务刷新OPcache。无数据库迁移/依赖变化，不执行migrate、安装依赖或重建图片。
+
+Ctrl+F5后核对图片管理、上传任务、相册管理、图片查重和评论审核，以及其他有分页的后台表格；验证首页/上一页/下一页/末页、输入页码回车、越界中文提示、每页数量和搜索筛选保留。空列表不显示无意义的翻页；仅一页时四个翻页按钮禁用。简单/游标分页因没有总页数保留原生控件。此文仅提供教程，尚未部署生产。

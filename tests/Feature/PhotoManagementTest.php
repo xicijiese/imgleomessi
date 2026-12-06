@@ -27,6 +27,38 @@ class PhotoManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_photo_pagination_jumps_with_search_and_sort_and_resets_when_page_size_changes(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        foreach (range(1, 45) as $number) {
+            Photo::create(['title' => '分页测试'.str_pad((string) $number, 2, '0', STR_PAD_LEFT)]);
+        }
+        $other = Photo::create(['title' => '其他图片']);
+
+        $component = Livewire::test(ManagePhotos::class)
+            ->searchTable('分页测试')
+            ->sortTable('title', 'asc')
+            ->assertSee('管理列表分页')
+            ->assertSee('跳转页码')
+            ->call('setPage', 3, 'page')
+            ->assertHasNoErrors()
+            ->assertSet('paginators.page', 3)
+            ->assertSet('tableSearch', '分页测试')
+            ->assertSet('tableSort', 'title:asc')
+            ->assertCanSeeTableRecords(Photo::where('title', '>=', '分页测试41')->where('title', '<=', '分页测试45')->get())
+            ->assertCanNotSeeTableRecords([$other]);
+
+        $component->set('tableRecordsPerPage', 50)
+            ->assertSet('paginators.page', 1);
+    }
+
+    public function test_photo_pagination_handles_empty_results(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        Livewire::test(ManagePhotos::class)->assertSuccessful()
+            ->assertCountTableRecords(0)->assertSet('paginators.page', 1);
+    }
+
     public function test_bulk_add_to_album_preserves_existing_relations_and_only_changes_selected_photos(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
