@@ -18,7 +18,6 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\ImageEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Schemas\Components\Actions;
@@ -27,7 +26,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Http\UploadedFile;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class ManagePhotos extends ManageRecords
 {
@@ -40,6 +38,8 @@ class ManagePhotos extends ManageRecords
                 ->label('上传图片')
                 ->modalHeading('上传图片')
                 ->modalDescription('支持上传单张或多张图片，基础处理完成且满足发布条件后自动发布。')
+                ->closeModalByClickingAway(false)
+                ->closeModalByEscaping(false)
                 ->modalSubmitActionLabel('开始上传')
                 ->schema([
                     Grid::make(2)->schema([
@@ -48,10 +48,18 @@ class ManagePhotos extends ManageRecords
                             ->label('图片文件')
                             ->multiple()
                             ->image()
+                            ->previewable(false)
+                            ->maxParallelUploads(1)
+                            ->maxSize(12288)
                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
                             ->storeFiles(false)
                             ->live()
                             ->reorderable()
+                            ->helperText('单张最大12MB，按文件名显示并逐张传输，避免大量原图预览占用手机内存。请等待全部传输完成后提交；移动端建议分批选择。')
+                            ->validationMessages([
+                                'max' => '单张图片不能超过12MB，请压缩后重试。',
+                                'mimetypes' => '请选择JPG、PNG、WebP或GIF图片。',
+                            ])
                             ->required(),
                         Section::make('图片名称')
                             ->collapsible()
@@ -229,14 +237,9 @@ class ManagePhotos extends ManageRecords
                 continue;
             }
             $key = self::fileTitleKey($file);
-            $fields[] = Grid::make(['default' => 1, 'sm' => 5])->schema([
-                ImageEntry::make('file_preview_'.$key)->hiddenLabel()
-                    ->state($file instanceof TemporaryUploadedFile ? $file->temporaryUrl() : null)
-                    ->imageHeight(72)->imageWidth(96),
-                TextInput::make('file_titles.'.$key)->label('图片名称')->maxLength(255)
-                    ->helperText('原文件：'.$file->getClientOriginalName())
-                    ->placeholder('留空使用系统自动名称')->columnSpan(['sm' => 4]),
-            ]);
+            $fields[] = TextInput::make('file_titles.'.$key)->label('图片名称')->maxLength(255)
+                ->helperText('原文件：'.$file->getClientOriginalName())
+                ->placeholder('留空使用系统自动名称')->columnSpanFull();
         }
 
         return $fields;

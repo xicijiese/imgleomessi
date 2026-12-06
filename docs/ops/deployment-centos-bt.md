@@ -3380,3 +3380,11 @@ Ctrl+F5后验收后台调整/完成排序入口，新相册置前及前台默认
 先按明确文件清单提交并推送main。生产备份网站、进入/www/wwwroot/img.leomessi.cn，umask 022，git status --short检查，git rev-parse HEAD记录旧版本，再git fetch origin main及git diff --name-only HEAD..origin/main核对；保留未跟踪备份/验证文件，不强制覆盖本地修改。git pull --ff-only origin main后执行npm run build并确认构建成功，检查manifest中的app.ts、page-transitions.css、admin-layout.css三个入口；新模板需存在。构建目录755、文件644，以www执行PHP8.3 artisan optimize:clear、config:cache、route:cache、view:cache，任一步报错停止并排查；宝塔重启网站PHP8.3服务刷新OPcache。无数据库迁移/依赖变化，不执行migrate、安装依赖或重建图片。
 
 Ctrl+F5后核对图片管理、上传任务、相册管理、图片查重和评论审核，以及其他有分页的后台表格；验证首页/上一页/下一页/末页、输入页码回车、越界中文提示、每页数量和搜索筛选保留。空列表不显示无意义的翻页；仅一页时四个翻页按钮禁用。简单/游标分页因没有总页数保留原生控件。此文仅提供教程，尚未部署生产。
+
+## 2026-12-06 移动端后台批量上传防护部署
+
+本批仅发布app/Filament/Resources/Photos/Pages/ManagePhotos.php、tests/Feature/PhotoManagementTest.php和本文。后台多选上传改为文件名列表、逐张临时传输，去除命名区重复原图预览，禁用遮罩/ESC误关闭，保留主动取消、重排和批量/逐张命名，单张上限与默认临时上传一致为12MB。不修改管理员/编辑员权限。角色同批108张后端选图及临时上传HTTP已验证；不代表真实手机原图或生产环境已通过，录屏具体重载根因仍未确认。
+
+本地按以上3个文件提交推送。生产备份网站，项目目录内umask 022，git status --short、git rev-parse HEAD、git fetch origin main及git diff --name-only HEAD..origin/main核对版本与范围，再git pull --ff-only origin main。保留未跟踪备份/验证文件，不强制覆盖服务器修改。若差异仅本批3文件，不运行npm构建、安装依赖或数据库迁移。以www执行PHP8.3 artisan optimize:clear、config:cache、route:cache、view:cache，任一步失败先停止；宝塔重启网站PHP8.3服务。
+
+手机关闭原上传弹窗并刷新页面，重新打开上传，确认出现文件名列表/12MB说明，选图后不再生成原图预览。用原编辑员、原手机原浏览器先验证少量，再验证40张；如需验证录屏同批108张，可在确认前两轮稳定后继续，不把多次重新上传到正式图库作为必须验证方式。仅选图与等待临时传输即可检查重载，不必点击开始上传重复入库。大量文件串行传输更慢；保留文件进度/失败状态。若仍白屏重载，记录时间、数量、体积并结合生产请求日志继续定位，不将本批防护宣称为已确认解决设备异常。

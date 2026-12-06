@@ -21,11 +21,105 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PhotoManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public static function galleryUploadRoles(): array
+    {
+        return [['admin'], ['editor']];
+    }
+
+    #[DataProvider('galleryUploadRoles')]
+    public function test_admin_and_editor_can_select_the_same_108_files(string $role): void
+    {
+        Storage::fake('public');
+        Queue::fake();
+        $this->actingAs(User::factory()->create(['role' => $role, 'status' => 'active']));
+        $files = collect(range(1, 108))->map(fn (int $number) => UploadedFile::fake()->image('same-batch-'.$number.'.jpg'))->all();
+        $component = Livewire::test(ManagePhotos::class)->mountAction('bulkUpload')
+            ->fillForm(['files' => $files, 'event_date' => '2022', 'publish_mode' => 'draft'])
+            ->assertSet('mountedActions.0.name', 'bulkUpload')->assertHasNoActionErrors();
+        $this->assertCount(108, $component->get('mountedActions.0.data.files'));
+        $this->assertDatabaseCount('photos', 0);
+    }
+
+    #[DataProvider('galleryUploadRoles')]
+    public function test_temporary_upload_signed_endpoint_accepts_both_gallery_roles(string $role): void
+    {
+        Storage::fake('tmp-for-tests');
+        $this->actingAs(User::factory()->create(['role' => $role, 'status' => 'active']));
+        $url = app(GenerateSignedUploadUrl::class)->forLocal();
+        $this->postJson($url, ['files' => [UploadedFile::fake()->image('temporary-'.$role.'.jpg')]])
+            ->assertOk()->assertJsonCount(1, 'paths');
+    }
+
+    public function test_editor_can_select_forty_files_without_loading_duplicate_original_previews(): void
+    {
+        Storage::fake('public');
+        Queue::fake();
+        $this->actingAs(User::factory()->create(['role' => 'editor', 'status' => 'active']));
+        $files = collect(range(1, 40))->map(fn (int $number) => UploadedFile::fake()->image('batch-'.$number.'.jpg'))->all();
+        $component = Livewire::test(ManagePhotos::class)->mountAction('bulkUpload')
+            ->fillForm(['files' => $files, 'event_date' => '2022', 'publish_mode' => 'draft'])
+            ->assertSet('mountedActions.0.name', 'bulkUpload')->assertDontSee('file_preview_');
+        $this->assertCount(40, $component->get('mountedActions.0.data.files'));
+        $this->assertDatabaseCount('photos', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_bulk_upload_rejects_oversized_file_with_chinese_error_and_keeps_modal_open(): void
+    {
+        config(['livewire.temporary_file_upload.rules' => ['file', 'max:20480']]);
+        Storage::fake('public');
+        Queue::fake();
+        $this->actingAs(User::factory()->create(['role' => 'editor', 'status' => 'active']));
+        $component = Livewire::test(ManagePhotos::class)->callAction('bulkUpload', [
+            'files' => [UploadedFile::fake()->image('too-large.jpg')->size(12289)],
+            'event_date' => '2022', 'publish_mode' => 'draft',
+        ])->assertHasActionErrors()
+            ->assertSet('mountedActions.0.name', 'bulkUpload');
+        $this->assertSame('单张图片不能超过12MB，请压缩后重试。', $component->instance()->getErrorBag()->first('mountedActions.0.data.files'));
+        $this->assertDatabaseCount('photos', 0);
+    }
+
+    public function test_bulk_upload_uses_lightweight_serial_upload_and_prevents_accidental_modal_close(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'editor', 'status' => 'active']));
+        $component = Livewire::test(ManagePhotos::class)->mountAction('bulkUpload');
+        $action = $component->instance()->getMountedAction();
+        $this->assertFalse($action->isModalClosedByClickingAway());
+        $this->assertFalse($action->isModalClosedByEscaping());
+        $field = $component->instance()->getSchema('mountedActionSchema0')->getComponent('files');
+        $this->assertFalse($field->isPreviewable());
+        $this->assertSame(1, $field->getMaxParallelUploads());
+        $this->assertSame(12288, $field->getMaxSize());
+    }
+
+    public function test_editor_can_upload_multiple_files_without_dismissing_the_form_during_selection(): void
+    {
+        Storage::fake('public');
+        Queue::fake();
+        $editor = User::factory()->create(['role' => 'editor', 'status' => 'active']);
+        $this->actingAs($editor);
+        $files = [UploadedFile::fake()->image('editor-first.jpg', 120, 80), UploadedFile::fake()->image('editor-second.jpg', 80, 120)];
+
+        Livewire::test(ManagePhotos::class)->mountAction('bulkUpload')
+            ->set('mountedActions.0.data.files', $files)
+            ->assertSet('mountedActions.0.name', 'bulkUpload')
+            ->set('mountedActions.0.data.event_date', '2022')
+            ->set('mountedActions.0.data.publish_mode', 'draft')
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $this->assertDatabaseCount('photos', 2);
+        $this->assertSame([$editor->id], Photo::query()->distinct()->pluck('uploaded_by')->all());
+        $this->assertSame(2, PhotoUploadBatch::sole()->success_count);
+    }
 
     public function test_photo_pagination_jumps_with_search_and_sort_and_resets_when_page_size_changes(): void
     {
