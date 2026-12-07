@@ -66,7 +66,9 @@ class ProcessPhotoGovernance implements ShouldQueue
             }
             // 每次只读取一小批原图，避免历史图库一次分析超过 Worker 超时。
             $photos = Photo::query()->where('status', '!=', 'archived')->where('id', '>', $run->last_photo_id)
-                ->where('id', '<=', $run->max_photo_id)->orderBy('id')->limit(10)->get();
+                ->where('id', '<=', $run->max_photo_id)
+                ->when($run->photo_ids !== null, fn ($query) => $query->whereIn('id', $run->photo_ids))
+                ->orderBy('id')->limit(10)->get();
             foreach ($photos as $photo) {
                 $progress = ['last_photo_id' => $photo->id, 'processed_count' => $run->processed_count + 1];
                 try {

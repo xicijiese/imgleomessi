@@ -68,6 +68,7 @@ class PhotoSimilarityGovernanceTest extends TestCase
     {
         Queue::fake();
         $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
+        $this->photo();
         $page = Livewire::test(ManagePhotoDuplicates::class);
         $page->callAction('groups')->assertMountedActionModalSee('暂未检测到后台处理服务')->call('unmountAction')->callAction('groups');
         Queue::assertPushed(ProcessPhotoGovernance::class, 1);
@@ -207,6 +208,7 @@ class PhotoSimilarityGovernanceTest extends TestCase
     public function test_admin_submits_background_task_from_group_page(): void
     {
         Queue::fake();
+        $this->photo();
         $this->actingAs(User::factory()->create(['role' => 'admin', 'status' => 'active']));
         Livewire::test(ManagePhotoDuplicates::class)
             ->callAction('groups');

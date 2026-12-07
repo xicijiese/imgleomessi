@@ -107,6 +107,11 @@ class Photo extends Model
 
     protected static function booted(): void
     {
+        static::updated(function (Photo $photo): void {
+            if ($photo->wasChanged('original_key')) {
+                $photo->analysisResult()->update(['sha256_hash' => null, 'perceptual_hash' => null, 'duplicate_checked_at' => null]);
+            }
+        });
         static::deleting(function (Photo $photo): void {
             if (PhotoSubmission::query()->where('photo_id', $photo->id)->orWhere('replacement_photo_id', $photo->id)->exists()) {
                 throw ValidationException::withMessages(['photo' => '该档案关联投稿审核记录，请使用归档代替删除。']);

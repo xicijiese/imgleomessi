@@ -23,6 +23,15 @@ class PhotoAnalysisResult extends Model
         'processed_at',
     ];
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $result): void {
+            if ($result->isDirty(['sha256_hash', 'perceptual_hash'])) {
+                $result->duplicate_checked_at = null;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

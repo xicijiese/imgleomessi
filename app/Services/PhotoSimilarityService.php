@@ -17,6 +17,8 @@ class PhotoSimilarityService
 
     public const DISTANCE_THRESHOLD = 12;
 
+    public const DUPLICATE_VERSION = 1;
+
     public function __construct(private readonly PhotoStorage $storage) {}
 
     public function generateCandidates(Photo $photo): int
@@ -35,45 +37,52 @@ class PhotoSimilarityService
     private function saveCandidates(Photo $photo, string $perceptualHash): int
     {
 
-        $results = PhotoAnalysisResult::query()
-            ->where('photo_id', '!=', $photo->id)
-            ->whereNotNull('perceptual_hash')
-            ->lazyById(200);
-
+        // 仅载入本图已有关系；不相似且无旧关系的配对不写数据库。
+        $existing = PhotoSimilarityCandidate::query()
+            ->where(fn ($q) => $q->where('photo_id', $photo->id)->orWhere('candidate_photo_id', $photo->id))
+            ->get()->keyBy(fn ($row) => $row->photo_id === $photo->id ? $row->candidate_photo_id : $row->photo_id);
         $count = 0;
-
+        $batch = [];
+        $deleteIds = [];
+        $results = PhotoAnalysisResult::query()->where('photo_id', '!=', $photo->id)
+            ->whereNotNull('perceptual_hash')->select(['id', 'photo_id', 'perceptual_hash'])->lazyById(500);
         foreach ($results as $result) {
             if (! preg_match('/^[a-f0-9]{16}$/i', (string) $result->perceptual_hash)) {
                 continue;
             }
-            $distance = $this->hammingDistance($perceptualHash, (string) $result->perceptual_hash);
-
-            if ($distance > self::DISTANCE_THRESHOLD) {
-                $existing = PhotoSimilarityCandidate::query()
-                    ->where('photo_id', min($photo->id, (int) $result->photo_id))
-                    ->where('candidate_photo_id', max($photo->id, (int) $result->photo_id));
-                (clone $existing)->where('status', 'pending_review')->delete();
-                $existing->update(['distance' => $distance, 'similarity_score' => round((64 - $distance) / 64 * 100, 2)]);
+            $distance = $this->hammingDistance($perceptualHash, $result->perceptual_hash);
+            $old = $existing->get($result->photo_id);
+            if ($distance > self::DISTANCE_THRESHOLD && ! $old) {
+                continue;
+            }
+            if ($distance > self::DISTANCE_THRESHOLD && $old->status === 'pending_review') {
+                $deleteIds[] = $old->id;
 
                 continue;
             }
-
-            $photoId = min($photo->id, (int) $result->photo_id);
-            $candidatePhotoId = max($photo->id, (int) $result->photo_id);
-
-            PhotoSimilarityCandidate::query()->updateOrCreate(
-                [
-                    'photo_id' => $photoId,
-                    'candidate_photo_id' => $candidatePhotoId,
-                ],
-                [
-                    'distance' => $distance,
-                    'similarity_score' => round((64 - $distance) / 64 * 100, 2),
-                ],
-            );
-
-            $count++;
+            $batch[] = [
+                'photo_id' => min($photo->id, $result->photo_id), 'candidate_photo_id' => max($photo->id, $result->photo_id),
+                'distance' => $distance, 'similarity_score' => round((64 - $distance) / 64 * 100, 2),
+                'status' => $old?->status ?? 'pending_review',
+                'created_at' => $old?->created_at ?? now(), 'updated_at' => now(),
+            ];
+            if ($distance <= self::DISTANCE_THRESHOLD) {
+                $count++;
+            }
+            if (count($batch) >= 500) {
+                PhotoSimilarityCandidate::upsert($batch, ['photo_id', 'candidate_photo_id'], ['distance', 'similarity_score', 'updated_at']);
+                $batch = [];
+            }
         }
+        if ($batch) {
+            PhotoSimilarityCandidate::upsert($batch, ['photo_id', 'candidate_photo_id'], ['distance', 'similarity_score', 'updated_at']);
+        }
+        foreach (array_chunk($deleteIds, 500) as $ids) {
+            PhotoSimilarityCandidate::whereIn('id', $ids)->where('status', 'pending_review')->delete();
+        }
+        PhotoAnalysisResult::where('photo_id', $photo->id)->where('perceptual_hash', $perceptualHash)
+            ->where('sha256_hash', $photo->analysisResult?->sha256_hash)
+            ->update(['duplicate_checked_at' => now(), 'duplicate_version' => self::DUPLICATE_VERSION]);
 
         return $count;
     }

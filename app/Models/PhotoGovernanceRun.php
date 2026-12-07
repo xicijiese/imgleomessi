@@ -15,6 +15,7 @@ class PhotoGovernanceRun extends Model
             'processed_count' => 'integer',
             'failed_count' => 'integer',
             'failures' => 'array',
+            'photo_ids' => 'array',
             'result_count' => 'integer',
             'max_photo_id' => 'integer',
             'last_photo_id' => 'integer',

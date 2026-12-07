@@ -4,11 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Photo;
 use App\Models\PhotoAnalysisResult;
-use App\Models\PhotoSimilarityCandidate;
 use App\Services\PhotoSimilarityService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
-use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PhotoSimilarityRetryTest extends TestCase
@@ -25,7 +24,11 @@ class PhotoSimilarityRetryTest extends TestCase
     {
         $photos = $this->photos();
         $attempts = 0;
-        PhotoSimilarityCandidate::saving(function () use (&$attempts) {
+        $active = true;
+        DB::connection()->beforeExecuting(function ($sql) use (&$attempts, &$active) {
+            if (! $active || ! str_starts_with(strtolower($sql), 'insert') || ! str_contains($sql, 'photo_similarity_candidates')) {
+                return;
+            }
             if (++$attempts <= 2) {
                 throw $this->locked();
             }
@@ -34,9 +37,9 @@ class PhotoSimilarityRetryTest extends TestCase
             $count = app(PhotoSimilarityService::class)->generateCandidates($photos[0]);
             $this->assertSame(2, $count);
             $this->assertDatabaseCount('photo_similarity_candidates', 2);
-            $this->assertSame(4, $attempts);
+            $this->assertSame(3, $attempts);
         } finally {
-            Event::forget('eloquent.saving: '.PhotoSimilarityCandidate::class);
+            $active = false;
         }
     }
 
@@ -44,7 +47,11 @@ class PhotoSimilarityRetryTest extends TestCase
     {
         $photos = $this->photos();
         $attempts = 0;
-        PhotoSimilarityCandidate::saving(function () use (&$attempts) {
+        $active = true;
+        DB::connection()->beforeExecuting(function ($sql) use (&$attempts, &$active) {
+            if (! $active || ! ((str_starts_with(strtolower($sql), 'insert') && str_contains($sql, 'photo_similarity_candidates')) || (str_starts_with(strtolower($sql), 'update') && str_contains($sql, 'photo_analysis_results')))) {
+                return;
+            }
             $attempts++;
             if ($attempts % 2 === 0) {
                 throw $this->locked();
@@ -58,7 +65,7 @@ class PhotoSimilarityRetryTest extends TestCase
             $this->assertSame(6, $attempts);
             $this->assertDatabaseCount('photo_similarity_candidates', 0);
         } finally {
-            Event::forget('eloquent.saving: '.PhotoSimilarityCandidate::class);
+            $active = false;
         }
     }
 

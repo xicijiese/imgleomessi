@@ -6,8 +6,10 @@ use App\Filament\Resources\PhotoDuplicates\PhotoDuplicateResource;
 use App\Jobs\ProcessPhotoGovernance;
 use App\Models\Photo;
 use App\Models\PhotoGovernanceRun;
+use App\Services\PhotoSimilarityService;
 use App\Services\QueueWorkerStatus;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Tables\Table;
@@ -42,8 +44,13 @@ class ManagePhotoDuplicates extends ManageRecords
     {
         return [Action::make('groups')->label('开始检查')
             ->requiresConfirmation()->modalWidth('3xl')->stickyModalHeader()->stickyModalFooter()
-            ->modalDescription('后台检查现有图片并补充匹配关系，可能读取原图；使用COS时可能产生请求或流量费用。不自动删除或归档图片。')
-            ->action(function (): void {
+            ->modalDescription('默认只检查尚未完成查重或文件变更的图片，并与历史图库比较。全量重查用于维护；缺少指纹时可能读取原图并产生COS请求或流量费用。不自动删除图片。')
+            ->schema([Select::make('scan_mode')->label('检查范围')->options([
+                'incremental' => '检查新增或变更图片（推荐）',
+                'retry' => '重试最近任务的失败图片',
+                'full' => '全量重新检查',
+            ])->default('incremental')->required()])
+            ->action(function (array $data): void {
                 abort_unless(auth()->user()?->isAdministrator(), 403);
                 $existing = PhotoGovernanceRun::where('type', 'duplicates')
                     ->whereIn('status', ['pending', 'running'])->latest('id')->first();
@@ -54,11 +61,27 @@ class ManagePhotoDuplicates extends ManageRecords
                     return;
                 }
                 $maxId = Photo::max('id') ?? 0;
+                $mode = $data['scan_mode'] ?? 'incremental';
+                $scope = Photo::where('status', '!=', 'archived')->where('id', '<=', $maxId);
+                if ($mode === 'incremental') {
+                    $scope->whereDoesntHave('analysisResult', fn ($q) => $q->whereNotNull('duplicate_checked_at')->where('duplicate_version', PhotoSimilarityService::DUPLICATE_VERSION));
+                } elseif ($mode === 'retry') {
+                    $previous = PhotoGovernanceRun::where('type', 'duplicates')->latest('id')->first();
+                    $scope->whereIn('id', array_column($previous?->failures ?? [], 'photo_id'));
+                }
+                $ids = $scope->orderBy('id')->pluck('id')->all();
+                if ($ids === []) {
+                    Notification::make()->success()->title('没有需要检查的图片')->send();
+
+                    return;
+                }
                 $run = PhotoGovernanceRun::create([
                     'type' => $this->scanType(),
                     'operated_by' => auth()->id(),
                     'max_photo_id' => $maxId,
-                    'total_count' => Photo::where('status', '!=', 'archived')->where('id', '<=', $maxId)->count(),
+                    'total_count' => count($ids),
+                    'scan_mode' => $mode,
+                    'photo_ids' => $ids,
                 ]);
                 try {
                     Bus::dispatch(new ProcessPhotoGovernance($run->id));

@@ -255,6 +255,7 @@ class PhotoProcessingService
     {
         $this->analyze($photo);
         $this->similarity->updatePerceptualHash($photo);
+        ProcessPhotoAnalysisJob::dispatch($this->createJob($photo, 'similarity')->id);
     }
 
     private function analyze(Photo $photo): PhotoAnalysisResult

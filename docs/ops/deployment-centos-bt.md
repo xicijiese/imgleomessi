@@ -3388,3 +3388,9 @@ Ctrl+F5后核对图片管理、上传任务、相册管理、图片查重和评�
 本地按以上3个文件提交推送。生产备份网站，项目目录内umask 022，git status --short、git rev-parse HEAD、git fetch origin main及git diff --name-only HEAD..origin/main核对版本与范围，再git pull --ff-only origin main。保留未跟踪备份/验证文件，不强制覆盖服务器修改。若差异仅本批3文件，不运行npm构建、安装依赖或数据库迁移。以www执行PHP8.3 artisan optimize:clear、config:cache、route:cache、view:cache，任一步失败先停止；宝塔重启网站PHP8.3服务。
 
 手机关闭原上传弹窗并刷新页面，重新打开上传，确认出现文件名列表/12MB说明，选图后不再生成原图预览。用原编辑员、原手机原浏览器先验证少量，再验证40张；如需验证录屏同批108张，可在确认前两轮稳定后继续，不把多次重新上传到正式图库作为必须验证方式。仅选图与等待临时传输即可检查重载，不必点击开始上传重复入库。大量文件串行传输更慢；保留文件进度/失败状态。若仍白屏重载，记录时间、数量、体积并结合生产请求日志继续定位，不将本批防护宣称为已确认解决设备异常。
+
+## 2026-12-07 增量查重发布注意事项
+
+本批新增database/migrations/2026_12_07_000001_add_incremental_duplicate_tracking.php，增加photo_analysis_results查重时间/算法版本及photo_governance_runs目标清单/模式，不回填历史完成状态、不删除数据。必须一起部署模型、PhotoSimilarityService、PhotoProcessingService、ProcessPhotoGovernance、后台ManagePhotoDuplicates及相关测试。生产备份数据库/代码后进入维护并暂停原有队列，在拉取代码后以www运行PHP8.3 artisan migrate --path=database/migrations/2026_12_07_000001_add_incremental_duplicate_tracking.php --force，成功再以www清理并重建缓存、重启网站PHP及原队列进程，恢复网站；无需npm构建或依赖安装。迁移前不可让新代码处理请求或队列；旧worker必须退出，否则新图不会自动排队查重。不要在生产运行测试用的migrate:fresh。
+
+上线首次默认增量会覆盖尚未标记的历史图库，只需完成一次；新上传图片指纹完成后自动排队。默认增量包含失败和换图失效图片；全量用于维护，失败重试取最近任务的失败清单。历史已运行任务photo_ids为空则沿用旧全库游标，尚未完成的旧任务不会被本迁移假定成功。测试结果不代表生产耗时，建议用同一批固定样本检查新增/历史匹配及查询开销，保留人工审核决定；不自动删除或归档图片。
