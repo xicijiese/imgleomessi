@@ -3394,3 +3394,13 @@ Ctrl+F5后核对图片管理、上传任务、相册管理、图片查重和评�
 本批新增database/migrations/2026_12_07_000001_add_incremental_duplicate_tracking.php，增加photo_analysis_results查重时间/算法版本及photo_governance_runs目标清单/模式，不回填历史完成状态、不删除数据。必须一起部署模型、PhotoSimilarityService、PhotoProcessingService、ProcessPhotoGovernance、后台ManagePhotoDuplicates及相关测试。生产备份数据库/代码后进入维护并暂停原有队列，在拉取代码后以www运行PHP8.3 artisan migrate --path=database/migrations/2026_12_07_000001_add_incremental_duplicate_tracking.php --force，成功再以www清理并重建缓存、重启网站PHP及原队列进程，恢复网站；无需npm构建或依赖安装。迁移前不可让新代码处理请求或队列；旧worker必须退出，否则新图不会自动排队查重。不要在生产运行测试用的migrate:fresh。
 
 上线首次默认增量会覆盖尚未标记的历史图库，只需完成一次；新上传图片指纹完成后自动排队。默认增量包含失败和换图失效图片；全量用于维护，失败重试取最近任务的失败清单。历史已运行任务photo_ids为空则沿用旧全库游标，尚未完成的旧任务不会被本迁移假定成功。测试结果不代表生产耗时，建议用同一批固定样本检查新增/历史匹配及查询开销，保留人工审核决定；不自动删除或归档图片。
+
+## 2026-12-07 WEB相册双模式及幻灯片箭头合并部署
+
+范围：resources/js/components/AlbumThumbnailGrid.vue、AlbumViewMode.vue，resources/js/pages/Albums/Show.vue、Slideshow.css，resources/js/pages/Photos/Show.vue、Show.css，tests/Frontend/AlbumGrid.test.mjs及现有进度、页面规格和本运维文档。Photos/Show.css中两处通用active规则排除album-slide-arrow，防按下位移造成按钮上半部点击失效；不能漏发该文件。包含网格分批显示、模式记忆与定位、单层按钮和移动端紧凑抬头。无本批数据库迁移/依赖/队列变更。
+
+本地仅按上述10个文件清单git add，核对暂存清单与diff check后提交推送main，不混入WordPress插件、小程序、本地截图/测试数据库。生产先记录HEAD并备份当前public/build和网站；git fetch origin main及git diff --name-only HEAD..origin/main确认实际待更新范围，未跟踪备份/验证文件保留。若包含其他历史更新，按对应批次补充步骤，本批无迁移不代表所有历史批次都无迁移。
+
+仅本批更新时：以www执行PHP8.3 artisan down，git pull --ff-only origin main，umask 022后npm run build并确认成功。public/build目录755、文件644；以www执行PHP8.3 artisan optimize:clear/config:cache/route:cache/view:cache。任一步失败停止，构建失败不恢复网站、不用旧manifest冒充更新。宝塔重启网站PHP8.3服务后以www执行artisan up。无需npm升级、composer install、migrate或批量重建缩略图。构建成功必须在恢复网站前确认。
+
+浏览器强制刷新后验收：箭头上/中/下位置连续点均切换，序号/地址变化；相册幻灯片/缩略图切换与当前图定位正确；网格往下自动追加，返回保留位置；桌面控件等高且抬头不跳动，手机标题旁数量及同排紧凑工具栏、三列小图，说明有内容才显示。此次仅教程，尚未实际提交或部署生产。

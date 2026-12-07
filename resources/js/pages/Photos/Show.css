@@ -458,7 +458,8 @@
     outline: 2px solid var(--detail-ink);
     outline-offset: 4px;
 }
-.archive-detail .detail-container button:not(:disabled):active {
+/* 绝对定位的切图箭头依赖自身平移居中，不能被通用按压变换覆盖。 */
+.archive-detail .detail-container button:not(:disabled):not(.album-slide-arrow):active {
     transform: scale(0.97);
 }
 @media (hover: hover) {
@@ -617,7 +618,7 @@
         transition: none !important;
         animation: none !important;
     }
-    .archive-detail .detail-container button:not(:disabled):active,
+    .archive-detail .detail-container button:not(:disabled):not(.album-slide-arrow):active,
     .archive-detail .detail-related a:hover img {
         transform: none;
     }

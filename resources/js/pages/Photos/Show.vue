@@ -151,6 +151,7 @@ interface PhotoDetailPayload {
 const props = defineProps<{
     photoDetail: PhotoDetailPayload;
     embedded?: boolean;
+    contentHidden?: boolean;
     shareAlbum?: { slug: string; title: string };
 }>();
 
@@ -845,6 +846,7 @@ watch(
                         }}</Link
                     >
                 </slot>
+                <slot name="context-tools" />
                 <div class="detail-actions">
                     <button
                         type="button"
@@ -886,7 +888,8 @@ watch(
                 </div>
             </div>
             <slot name="context-description" />
-            <div class="detail-layout">
+            <slot name="context-gallery" />
+            <div v-show="!contentHidden" class="detail-layout">
                 <div class="detail-viewer-column">
                     <figure class="detail-viewer">
                         <img
@@ -1122,7 +1125,9 @@ watch(
                                     :key="group.key"
                                     class="detail-taxonomy"
                                 >
-                                    <span v-if="group.name">{{ group.name }}</span>
+                                    <span v-if="group.name">{{
+                                        group.name
+                                    }}</span>
                                     <div class="detail-taxonomy-values">
                                         <Link
                                             v-for="category in group.categories"
@@ -1153,6 +1158,7 @@ watch(
                 </aside>
             </div>
             <div
+                v-show="!contentHidden"
                 class="detail-discussion-layout"
                 :class="{
                     'without-suggestions': !photoDetail.suggestions.data.length,
@@ -1449,6 +1455,7 @@ watch(
             </div>
             <section
                 v-if="hasRelated"
+                v-show="!contentHidden"
                 class="detail-section"
                 aria-labelledby="related-photos-heading"
             >
@@ -1491,7 +1498,11 @@ watch(
                     >
                 </div>
             </section>
-            <div v-else class="detail-section detail-notice">
+            <div
+                v-else
+                v-show="!contentHidden"
+                class="detail-section detail-notice"
+            >
                 <FileText aria-hidden="true" />
                 <p>暂无相关推荐</p>
             </div>

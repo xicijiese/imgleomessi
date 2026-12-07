@@ -390,3 +390,196 @@
         transition: none;
     }
 }
+
+/* 相册双模式共用蓝金色控件，网格只使用缩略图。 */
+.album-view-mode {
+    display: flex;
+    width: fit-content;
+    margin-bottom: 0;
+}
+.album-view-mode button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid #cbd8e2;
+    border-radius: 0;
+    background: #fff;
+    font-size: 14px;
+    color: #526779;
+}
+.album-view-mode button:first-child {
+    border-radius: 6px 0 0 6px;
+}
+.album-view-mode button:last-child {
+    border-left: 0;
+    border-radius: 0 6px 6px 0;
+}
+.album-view-mode button[aria-pressed='true'] {
+    background: #edf4f8;
+    color: #042240;
+}
+.album-view-mode button:not(:disabled):hover {
+    background: #f4faff;
+}
+.album-view-mode button:focus-visible,
+.album-grid button:focus-visible,
+.album-grid-load button:focus-visible {
+    outline: 2px solid #042240;
+    outline-offset: 3px;
+}
+.album-view-mode button:disabled,
+.album-grid button:disabled {
+    cursor: wait;
+}
+.album-grid-section {
+    padding: 0;
+}
+.album-mode-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+.album-mode-count {
+    display: none;
+    color: #526779;
+    font-size: 13px;
+}
+.album-grid-section .album-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+}
+.album-grid > button {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: #edf4f8;
+}
+.album-grid > button[aria-current='true'] {
+    border-color: #ba9f6c;
+}
+.album-grid img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.album-grid-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    color: #526779;
+    font-size: 12px;
+}
+.album-grid-number,
+.album-grid-current {
+    position: absolute;
+    bottom: 6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #042240e8;
+    color: white;
+    font-size: 12px;
+}
+.album-grid-number {
+    left: 6px;
+}
+.album-grid-current {
+    right: 6px;
+    background: #ba9f6c;
+    color: #042240;
+}
+.album-grid-load {
+    text-align: center;
+    padding: 24px 0;
+}
+.album-grid-load button {
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid #cbd8e2;
+    border-radius: 6px;
+}
+@media (min-width: 1440px) {
+    .album-grid-section .album-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+@media (max-width: 767px) {
+    .album-slideshow .detail-context {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: 'back back' 'title title' 'mode actions';
+        gap: 12px 8px;
+        margin-bottom: 12px;
+    }
+    .album-slideshow .detail-context > .detail-back {
+        grid-area: back;
+        justify-self: start;
+        min-height: 40px;
+    }
+    .album-slideshow .detail-context > .album-slideshow-title {
+        grid-area: title;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 10px;
+        margin: 0;
+    }
+    .album-slideshow .detail-context > .album-slideshow-title h1 {
+        font-size: 19px;
+        line-height: 1.5;
+    }
+    .album-slideshow .detail-context > .album-mode-toolbar {
+        grid-area: mode;
+        min-width: 0;
+    }
+    .album-mode-count {
+        display: inline;
+        white-space: nowrap;
+    }
+    .album-mode-toolbar .album-view-mode button {
+        height: 44px;
+        padding: 0 8px;
+        font-size: 13px;
+    }
+    .album-mode-toolbar .album-view-mode svg {
+        display: none;
+    }
+    .album-slideshow .detail-context > .detail-actions {
+        grid-area: actions;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 6px;
+        margin: 0;
+    }
+    .album-slideshow .detail-context > .detail-actions > button {
+        width: 44px;
+        padding: 0;
+        gap: 0;
+        font-size: 0;
+    }
+    .album-slideshow .detail-context > .detail-actions > button svg {
+        width: 19px;
+        height: 19px;
+    }
+    .album-slideshow .detail-context > .detail-actions > button span {
+        display: none;
+    }
+    .album-grid-section .album-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .album-grid-current {
+        font-size: 10px;
+        padding: 2px 3px;
+    }
+}

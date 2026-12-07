@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AlbumThumbnailGrid from '@/components/AlbumThumbnailGrid.vue';
+import AlbumViewMode from '@/components/AlbumViewMode.vue';
 import PublicHeader from '@/components/PublicHeader.vue';
 import SeoHead from '@/components/SeoHead.vue';
 import { useLightboxBackdrop } from '@/composables/useLightboxBackdrop';
@@ -13,7 +15,7 @@ import {
     LoaderCircle,
     X,
 } from 'lucide-vue-next';
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import '../../../css/archive-browser.css';
 import './Albums.css';
 import './Slideshow.css';
@@ -60,6 +62,23 @@ interface AlbumDetailPayload {
 }
 const props = defineProps<{ albumDetail: AlbumDetailPayload }>();
 const pending = ref(false);
+const viewMode = ref<'slideshow' | 'grid'>('slideshow');
+const gridCount = ref(60);
+let gridScroll = 0;
+const setViewMode = async (mode: 'slideshow' | 'grid') => {
+    if (pending.value || mode === viewMode.value) return;
+    if (viewMode.value === 'grid') gridScroll = window.scrollY;
+    viewMode.value = mode;
+    try {
+        localStorage.setItem('album-view-mode', mode);
+    } catch {
+        /* 隐私模式下仅保留本次选择。 */
+    }
+    await nextTick();
+    if (mode === 'grid')
+        window.scrollTo({ top: gridScroll, behavior: 'instant' });
+    else revealThumbnail();
+};
 const zoomDialog = ref<HTMLDialogElement | null>(null);
 const zoomBackdrop = useLightboxBackdrop(() => closeZoom());
 const zoomImageFailed = ref(false);
@@ -90,7 +109,7 @@ const revealThumbnail = () => {
 watch(() => props.albumDetail.viewer.position, revealThumbnail, {
     flush: 'post',
 });
-const visit = (url: string | null) => {
+const visit = (url: string | null, fromGrid = false) => {
     if (!url || pending.value) return;
     pending.value = true;
     failure.value = '';
@@ -100,6 +119,18 @@ const visit = (url: string | null) => {
         {
             preserveScroll: true,
             preserveState: true,
+            onSuccess: () => {
+                if (fromGrid) {
+                    gridScroll = window.scrollY;
+                    viewMode.value = 'slideshow';
+                    try {
+                        localStorage.setItem('album-view-mode', 'slideshow');
+                    } catch {
+                        /* 保持页面可用。 */
+                    }
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                }
+            },
             onError: () => {
                 failure.value = '切换失败，请重试。';
             },
@@ -113,6 +144,7 @@ const slideUrl = (position: number) =>
     `/albums/${props.albumDetail.album.slug}?${new URLSearchParams({ sort: props.albumDetail.filters.sort, slide: String(position) })}`;
 const onKey = (event: KeyboardEvent) => {
     if (
+        viewMode.value !== 'slideshow' ||
         event.defaultPrevented ||
         event.altKey ||
         event.ctrlKey ||
@@ -168,6 +200,12 @@ const touchEnd = (event: TouchEvent) => {
         );
 };
 onMounted(() => {
+    try {
+        if (localStorage.getItem('album-view-mode') === 'grid')
+            viewMode.value = 'grid';
+    } catch {
+        /* 保留默认模式。 */
+    }
     window.addEventListener('keydown', onKey);
     revealThumbnail();
 });
@@ -204,6 +242,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
             :key="albumDetail.current_photo.photo.uuid"
             :photo-detail="albumDetail.current_photo"
             embedded
+            :content-hidden="viewMode === 'grid'"
             :share-album="{
                 slug: albumDetail.album.slug,
                 title: albumDetail.album.title,
@@ -220,13 +259,43 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
                 >
                 <div class="album-slideshow-title">
                     <h1>{{ albumDetail.album.title }}</h1>
+                    <span class="album-mode-count"
+                        >{{ albumDetail.viewer.total }} 张图片</span
+                    >
                 </div>
+            </template>
+            <template #context-tools>
+                <div class="album-mode-toolbar">
+                    <AlbumViewMode
+                        :mode="viewMode"
+                        :disabled="pending"
+                        @change="setViewMode"
+                    />
+                </div>
+            </template>
+            <template #context-gallery>
+                <section
+                    v-show="viewMode === 'grid'"
+                    class="album-grid-section"
+                >
+                    <AlbumThumbnailGrid
+                        :key="albumDetail.album.slug"
+                        :photos="albumDetail.filmstrip"
+                        :current-uuid="albumDetail.current_photo?.photo.uuid"
+                        :pending="pending"
+                        :initial-count="gridCount"
+                        @loaded="gridCount = $event"
+                        @select="(position) => visit(slideUrl(position), true)"
+                    />
+                </section>
             </template>
             <template #context-description>
                 <p
                     v-if="albumDetail.album.description?.trim()"
                     class="album-description"
-                >{{ albumDetail.album.description }}</p>
+                >
+                    {{ albumDetail.album.description }}
+                </p>
             </template>
             <template #viewer-position>
                 <div class="album-position-controls">
@@ -307,7 +376,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
                         /><ImageOff v-else :size="20" aria-hidden="true" />
                     </button>
                 </nav>
-
             </template>
         </PhotoDetail>
         <dialog
