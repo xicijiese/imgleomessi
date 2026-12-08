@@ -3404,3 +3404,4 @@ Ctrl+F5后核对图片管理、上传任务、相册管理、图片查重和评�
 仅本批更新时：以www执行PHP8.3 artisan down，git pull --ff-only origin main，umask 022后npm run build并确认成功。public/build目录755、文件644；以www执行PHP8.3 artisan optimize:clear/config:cache/route:cache/view:cache。任一步失败停止，构建失败不恢复网站、不用旧manifest冒充更新。宝塔重启网站PHP8.3服务后以www执行artisan up。无需npm升级、composer install、migrate或批量重建缩略图。构建成功必须在恢复网站前确认。
 
 浏览器强制刷新后验收：箭头上/中/下位置连续点均切换，序号/地址变化；相册幻灯片/缩略图切换与当前图定位正确；网格往下自动追加，返回保留位置；桌面控件等高且抬头不跳动，手机标题旁数量及同排紧凑工具栏、三列小图，说明有内容才显示。此次仅教程，尚未实际提交或部署生产。
+2026-12-08 批量移动相册增量部署：本批发布app/Services/PhotoBatchOrganizer.php、app/Filament/Resources/Photos/PhotoResource.php、tests/Feature/PhotoManagementTest.php及现有进度/本运维文档，共5文件。追加关联改为事务内仅保留目标相册，解除选中图片全部原有关联；历史已追加记录不自动调整。生产先备份并核对HEAD到origin/main实际差异，再进入维护、git pull --ff-only origin main，以www和PHP8.3清理重建optimize/config/route/view缓存、宝塔重启网站PHP8.3后恢复网站。本批无迁移/依赖/前端变更，不需要npm run build；若夹带前批相册双模式前端代码则仍需按前批教程构建。保留未跟踪备份，不强制覆盖服务器修改。先以一张确认可调整相册的图片验证移动后仅属于目标、未选中图片不变，再批量使用；这是相册关系替换，操作前确认目标。未实际提交部署生产。

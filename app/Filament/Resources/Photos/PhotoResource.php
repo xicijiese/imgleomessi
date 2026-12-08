@@ -353,9 +353,9 @@ class PhotoResource extends Resource
                             $result = $organizer->appendTags($records, $data['tag_ids']);
                             Notification::make()->title('已为 '.$result['updated'].' 张图片追加标签')->success()->send();
                         }),
-                    BulkAction::make('addToAlbum')
-                        ->label('批量添加到相册')
-                        ->modalDescription('将所选图片追加到目标相册，保留原有关联相册、分类和发布状态；已关联的图片不会重复添加。')
+                    BulkAction::make('moveToAlbum')
+                        ->label('批量移动到相册')
+                        ->modalDescription('将所选图片从原有关联相册移出，仅保留目标相册。图片文件、分类、标签和发布状态不变，请确认目标相册后操作。')
                         ->schema([
                             Select::make('album_id')
                                 ->label('目标相册')
@@ -366,8 +366,8 @@ class PhotoResource extends Resource
                                 ->required(),
                         ])
                         ->action(function (Collection $records, array $data, PhotoBatchOrganizer $organizer): void {
-                            $result = $organizer->addToAlbum($records, (int) $data['album_id']);
-                            Notification::make()->title('已为 '.$result['updated'].' 张图片添加相册关联')->success()->send();
+                            $result = $organizer->moveToAlbum($records, (int) $data['album_id']);
+                            Notification::make()->title('已将 '.$result['updated'].' 张图片移动到目标相册')->success()->send();
                         })
                         ->deselectRecordsAfterCompletion(),
                     BulkAction::make('bulkCategories')

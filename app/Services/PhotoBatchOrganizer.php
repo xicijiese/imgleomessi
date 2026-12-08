@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Photo;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class PhotoBatchOrganizer
 {
@@ -46,11 +47,13 @@ class PhotoBatchOrganizer
      * @param  Collection<int, Photo>  $photos
      * @return array{updated: int}
      */
-    public function addToAlbum(Collection $photos, int $albumId): array
+    public function moveToAlbum(Collection $photos, int $albumId): array
     {
-        foreach ($photos as $photo) {
-            $photo->albums()->syncWithoutDetaching([$albumId]);
-        }
+        DB::transaction(function () use ($photos, $albumId): void {
+            foreach ($photos as $photo) {
+                $photo->albums()->sync([$albumId]);
+            }
+        });
 
         return ['updated' => $photos->count()];
     }
